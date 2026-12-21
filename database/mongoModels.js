@@ -1,0 +1,179 @@
+/**
+ * Health Care Clinic — MongoDB Mongoose Models
+ * Collections: users, doctors, appointments, leads, reports, feedback, clinicSettings
+ *
+ * Uses createModels(mongoose) factory so backend/node_modules/mongoose is reused cleanly
+ * with zero duplicate node_modules inside database/.
+ */
+
+export function createModels(mongoose) {
+  const userSchema = new mongoose.Schema(
+    {
+      id: { type: String, required: true, unique: true },
+      name: { type: String, required: true },
+      email: { type: String, required: true, unique: true, lowercase: true },
+      phone: { type: String, required: true },
+      password: { type: String, required: true },
+      role: { type: String, enum: ['admin', 'doctor', 'patient', 'staff'], default: 'patient' },
+      dateOfBirth: String,
+      gender: String,
+      bloodGroup: String,
+      address: String,
+      emergencyContact: String,
+      insuranceId: String,
+      medicalNotes: String,
+      specialization: String,
+      licenseNumber: String,
+      linkedDoctorId: String,
+      avatarColor: String,
+      lastLoginAt: Date,
+    },
+    { timestamps: true }
+  );
+
+  const doctorSchema = new mongoose.Schema(
+    {
+      id: { type: String, required: true, unique: true },
+      name: { type: String, required: true },
+      specialty: { type: String, required: true },
+      department: String,
+      qualifications: String,
+      experienceYears: { type: Number, default: 0 },
+      fee: { type: Number, default: 500 },
+      room: String,
+      phone: String,
+      email: String,
+      rating: { type: Number, default: 5.0 },
+      reviewCount: { type: Number, default: 0 },
+      status: { type: String, default: 'Available' },
+      availableDays: [String],
+      timeSlots: [String],
+      languages: [String],
+      bio: String,
+      avatarInitials: String,
+      avatarGradient: String,
+    },
+    { timestamps: true }
+  );
+
+  const appointmentSchema = new mongoose.Schema(
+    {
+      id: { type: String, required: true, unique: true },
+      patientName: { type: String, required: true },
+      patientPhone: { type: String, required: true },
+      patientEmail: String,
+      patientId: String,
+      doctorId: { type: String, required: true },
+      doctorName: String,
+      specialty: String,
+      date: { type: String, required: true },
+      timeSlot: { type: String, required: true },
+      reason: String,
+      status: { type: String, default: 'Confirmed' },
+      source: { type: String, default: 'WhatsApp Bot' },
+      calendarSynced: { type: Boolean, default: true },
+      calendarEventId: String,
+      sheetSynced: { type: Boolean, default: true },
+      reminder24hSent: { type: Boolean, default: false },
+      reminder2hSent: { type: Boolean, default: false },
+      followUpSent: { type: Boolean, default: false },
+      reviewRequested: { type: Boolean, default: false },
+      notes: String,
+    },
+    { timestamps: true }
+  );
+
+  const leadSchema = new mongoose.Schema(
+    {
+      id: { type: String, required: true, unique: true },
+      name: { type: String, required: true },
+      phone: { type: String, required: true },
+      email: String,
+      source: { type: String, default: 'Website Form' },
+      interest: String,
+      stage: { type: String, default: 'New Lead' },
+      assignedTo: String,
+      preferredSlot: String,
+      notes: String,
+      sheetRowNumber: Number,
+    },
+    { timestamps: true }
+  );
+
+  const reportSchema = new mongoose.Schema(
+    {
+      id: { type: String, required: true, unique: true },
+      patientName: { type: String, required: true },
+      patientEmail: String,
+      patientPhone: String,
+      doctorId: String,
+      doctorName: String,
+      title: { type: String, required: true },
+      category: String,
+      date: String,
+      status: { type: String, default: 'Normal' },
+      fileName: String,
+      fileSize: String,
+      summary: String,
+      metrics: [
+        {
+          label: String,
+          value: String,
+          reference: String,
+          flag: String,
+        },
+      ],
+      whatsappNotified: { type: Boolean, default: false },
+    },
+    { timestamps: true }
+  );
+
+  const feedbackSchema = new mongoose.Schema(
+    {
+      id: { type: String, required: true, unique: true },
+      patientName: { type: String, required: true },
+      patientEmail: String,
+      doctorId: String,
+      doctorName: String,
+      appointmentId: String,
+      rating: { type: Number, min: 1, max: 5, required: true },
+      category: String,
+      comment: String,
+      googleReviewClicked: { type: Boolean, default: false },
+      source: { type: String, default: 'Patient Portal' },
+    },
+    { timestamps: true }
+  );
+
+  const clinicSettingsSchema = new mongoose.Schema(
+    {
+      key: { type: String, default: 'default', unique: true },
+      clinicName: String,
+      tagline: String,
+      phone: String,
+      email: String,
+      address: String,
+      workingHours: String,
+      currency: { type: String, default: '₹' },
+      whatsappNumber: String,
+      googleCalendarId: String,
+      googleSheetUrl: String,
+      googleReviewUrl: String,
+      n8nWebhookUrl: String,
+      timezone: { type: String, default: 'Asia/Kolkata' },
+    },
+    { timestamps: true }
+  );
+
+  return {
+    UserModel: mongoose.models.User || mongoose.model('User', userSchema),
+    DoctorModel: mongoose.models.Doctor || mongoose.model('Doctor', doctorSchema),
+    AppointmentModel:
+      mongoose.models.Appointment || mongoose.model('Appointment', appointmentSchema),
+    LeadModel: mongoose.models.Lead || mongoose.model('Lead', leadSchema),
+    ReportModel: mongoose.models.Report || mongoose.model('Report', reportSchema),
+    FeedbackModel: mongoose.models.Feedback || mongoose.model('Feedback', feedbackSchema),
+    ClinicSettingsModel:
+      mongoose.models.ClinicSettings || mongoose.model('ClinicSettings', clinicSettingsSchema),
+  };
+}

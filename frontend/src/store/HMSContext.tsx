@@ -26,6 +26,7 @@ import {
   INITIAL_USERS,
 } from '../data/clinicData';
 import { generateId, normalizePhoneE164, todayIso } from '../utils';
+import { hmsApi } from './api';
 
 interface ToastMessage {
   id: string;
@@ -100,6 +101,7 @@ interface HMSContextValue {
   automationLogs: AutomationLog[];
   settings: ClinicSettings;
   darkMode: boolean;
+  liveDbStatus: 'mongodb' | 'json' | 'offline';
   toasts: ToastMessage[];
   notify: (title: string, description?: string, variant?: ToastMessage['variant']) => void;
   dismissToast: (id: string) => void;
@@ -173,6 +175,65 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   });
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [liveDbStatus, setLiveDbStatus] = useState<'mongodb' | 'json' | 'offline'>('offline');
+
+  // Pull latest state from backend API (MongoDB Atlas) & keep synced in real time via SSE
+  const syncFromBackend = useCallback(async () => {
+    const data = await hmsApi.bootstrap();
+    if (!data) {
+      setLiveDbStatus('offline');
+      return;
+    }
+    setLiveDbStatus(data.database);
+    setState((prev) => ({
+      ...prev,
+      doctors:
+        Array.isArray(data.doctors) && data.doctors.length
+          ? (data.doctors as Doctor[]).map((d) => ({
+              ...prev.doctors.find((p) => p.id === d.id),
+              ...d,
+            }))
+          : prev.doctors,
+      appointments:
+        Array.isArray(data.appointments) && data.appointments.length
+          ? (data.appointments as Appointment[])
+          : prev.appointments,
+      leads:
+        Array.isArray(data.leads) && data.leads.length
+          ? (data.leads as LeadRecord[])
+          : prev.leads,
+      reports:
+        Array.isArray(data.reports) && data.reports.length
+          ? (data.reports as MedicalReport[])
+          : prev.reports,
+      feedback:
+        Array.isArray(data.feedback) && data.feedback.length
+          ? (data.feedback as FeedbackEntry[])
+          : prev.feedback,
+      users:
+        Array.isArray(data.users) && data.users.length
+          ? (data.users as UserProfile[]).map((u) => ({
+              ...prev.users.find((p) => p.id === u.id),
+              ...u,
+            }))
+          : prev.users,
+      settings: data.settings ? { ...prev.settings, ...(data.settings as Partial<ClinicSettings>) } : prev.settings,
+    }));
+  }, []);
+
+  useEffect(() => {
+    void syncFromBackend();
+    const unsub = hmsApi.subscribeLive(
+      () => {
+        void syncFromBackend();
+      },
+      (connected, mode) => {
+        if (!connected) setLiveDbStatus('offline');
+        else if (mode === 'mongodb' || mode === 'json') setLiveDbStatus(mode);
+      }
+    );
+    return unsub;
+  }, [syncFromBackend]);
 
   useEffect(() => {
     const hasCurrentAdmin = state.users.some(
@@ -279,6 +340,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         lastLoginAt: new Date().toISOString(),
       };
       setState((prev) => ({ ...prev, users: [newUser, ...prev.users] }));
+      void hmsApi.registerUser(newUser);
       setCurrentUser(newUser);
       localStorage.setItem(SESSION_KEY, newUser.id);
       notify('Account created & saved', 'Your profile details are stored securely for future visits.', 'success');
@@ -330,6 +392,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         users: prev.users.map((u) => (u.id === found.id ? { ...u, password: newPassword } : u)),
       }));
+      void hmsApi.resetPassword(identifier, newPassword);
       notify('Password updated', 'Please sign in with your new password.', 'success');
       return { ok: true };
     },
@@ -352,6 +415,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         users: prev.users.map((u) => (u.id === updated.id ? updated : u)),
       }));
+      void hmsApi.updateUser(updated.id, updates);
       notify('Profile details saved', 'Updated info will auto-fill future bookings & reports.', 'success');
     },
     [currentUser, notify]
@@ -370,6 +434,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         avatarGradient: DOC_GRADIENTS[state.doctors.length % DOC_GRADIENTS.length],
       };
       setState((prev) => ({ ...prev, doctors: [...prev.doctors, newDoc] }));
+      void hmsApi.createDoctor(newDoc);
       notify('Doctor profile added', `${newDoc.name} is now bookable in Appointments & WhatsApp Bot.`, 'success');
     },
     [state.doctors.length, notify]
@@ -381,6 +446,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         doctors: prev.doctors.map((d) => (d.id === doctorId ? { ...d, status } : d)),
       }));
+      void hmsApi.updateDoctor(doctorId, { status });
       notify('Availability updated', `Doctor status set to ${status}.`, 'info');
     },
     [notify]
@@ -431,6 +497,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           r.id === 'rule-1' ? { ...r, runsCount: r.runsCount + 1, lastRunAt: 'Just now' } : r
         ),
       }));
+      void hmsApi.createAppointment(newApt);
       notify(
         'Appointment booked & synced',
         `${newApt.timeSlot} with ${newApt.doctorName} added to Google Calendar & Sheets.`,
@@ -466,6 +533,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           automationLogs: [...extraLogs, ...prev.automationLogs],
         };
       });
+      void hmsApi.updateAppointment(id, { status });
       notify(
         `Appointment marked ${status}`,
         status === 'Completed' ? 'Post-visit follow-up & review workflow queued.' : undefined,
@@ -518,6 +586,12 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               : r
         ),
       }));
+      void hmsApi.updateAppointment(id, {
+        reminder24hSent: kind === '24h' ? true : target.reminder24hSent,
+        reminder2hSent: kind === '2h' ? true : target.reminder2hSent,
+        followUpSent: kind === 'followup' ? true : target.followUpSent,
+        reviewRequested: kind === 'review' ? true : target.reviewRequested,
+      });
       notify(`${labelMap[kind]} sent`, `Delivered via WhatsApp to ${target.patientName}.`, 'success');
     },
     [state.appointments, notify]
@@ -552,6 +626,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           r.id === 'rule-4' ? { ...r, runsCount: r.runsCount + 1, lastRunAt: 'Just now' } : r
         ),
       }));
+      void hmsApi.createLead(newLead);
       notify('Lead captured & synced', `Row #${nextRow} added to unified Google Sheets CRM.`, 'success');
       return newLead;
     },
@@ -564,6 +639,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         leads: prev.leads.map((l) => (l.id === id ? { ...l, stage, lastContactedAt: todayIso() } : l)),
       }));
+      void hmsApi.updateLead(id, { stage, lastContactedAt: todayIso() });
       notify('Lead stage updated', `Moved to "${stage}".`, 'info');
     },
     [notify]
@@ -592,6 +668,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...prev.automationLogs,
         ],
       }));
+      void hmsApi.createReport(newReport);
       notify('Online report published', `${newReport.title} is now visible to the patient.`, 'success');
     },
     [notify]
@@ -617,6 +694,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...prev.automationLogs,
         ],
       }));
+      void hmsApi.updateReport(id, { whatsappNotified: true });
       notify('Patient notified on WhatsApp', `Link to "${report.title}" delivered.`, 'success');
     },
     [state.reports, notify]
@@ -643,6 +721,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ),
         };
       });
+      void hmsApi.createFeedback(newEntry);
       notify('Thank you for your feedback!', 'Your rating helps us improve care & transparency.', 'success');
     },
     [notify]
@@ -673,6 +752,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateSettings = useCallback(
     (updates: Partial<ClinicSettings>) => {
       setState((prev) => ({ ...prev, settings: { ...prev.settings, ...updates } }));
+      void hmsApi.updateSettings(updates);
       notify('Clinic settings updated', 'Changes saved to workspace.', 'success');
     },
     [notify]
@@ -703,6 +783,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         automationLogs: state.automationLogs,
         settings: state.settings,
         darkMode: state.darkMode,
+        liveDbStatus,
         toasts,
         notify,
         dismissToast,

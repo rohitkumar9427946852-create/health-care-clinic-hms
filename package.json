@@ -1,6 +1,7 @@
 {
   "name": "health-care-clinic-hms",
   "private": true,
+  "type": "module",
   "version": "1.0.0",
   "description": "Health Care Clinic — Full-Stack Hospital Management System (frontend + backend + database)",
   "scripts": {

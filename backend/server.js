@@ -1,25 +1,8 @@
 /**
- * Health Care Clinic — Backend REST API Server (Zero external dependencies)
- * Connects directly to ../database/db.json
+ * Health Care Clinic — Real-Time Backend API (MongoDB Atlas + Live SSE)
  *
- * Run:
- *   cd backend
- *   node server.js
- *
- * Endpoints:
- *   GET    /api/health
- *   GET    /api/settings
- *   GET    /api/doctors
- *   GET    /api/appointments
- *   POST   /api/appointments
- *   GET    /api/leads
- *   POST   /api/leads
- *   GET    /api/reports
- *   GET    /api/feedback
- *   POST   /api/feedback
- *   GET    /api/webhooks/whatsapp   (Meta hub.challenge verification)
- *   POST   /api/webhooks/whatsapp   (Inbound WhatsApp messages -> n8n/DB)
- *   POST   /api/webhooks/lead       (Website form / Instagram DM capture)
+ * Full CRUD + Auth + Webhooks + Real-Time Server-Sent Events (/api/events)
+ * Auto-falls back to ../database/db.json if MONGODB_URI is not set.
  */
 
 import http from 'node:http';
@@ -30,16 +13,101 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DB_PATH = path.resolve(__dirname, '..', 'database', 'db.json');
-const PORT = Number(process.env.PORT || 4000);
-const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || 'healthcare_clinic_verify_2026';
 
-function readDb() {
-  const raw = fs.readFileSync(DB_PATH, 'utf-8');
-  return JSON.parse(raw);
+try {
+  const dotenv = await import('dotenv');
+  dotenv.config({ path: path.resolve(__dirname, '.env') });
+} catch {
+  // Optional
 }
 
-function writeDb(data) {
+const PORT = Number(process.env.PORT || 4000);
+const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
+const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || 'healthcare_clinic_verify_2026';
+
+let mongoReady = false;
+let models = null;
+
+function readJsonDb() {
+  return JSON.parse(fs.readFileSync(DB_PATH, 'utf-8'));
+}
+
+function writeJsonDb(data) {
   fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), 'utf-8');
+}
+
+function normalizePhone(phone = '') {
+  const digits = String(phone).replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 10) return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+  if (digits.startsWith('91') && digits.length === 12) {
+    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+  }
+  return `+${digits}`;
+}
+
+function last10(val = '') {
+  const digits = String(val).replace(/\D/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : '';
+}
+
+function makeId(prefix) {
+  return `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
+}
+
+// Connect to MongoDB Atlas
+if (MONGODB_URI) {
+  try {
+    const dns = await import('node:dns');
+    dns.setServers(['8.8.8.8', '1.1.1.1']);
+
+    const mongoose = (await import('mongoose')).default;
+    const { createModels } = await import('../database/mongoModels.js');
+    models = createModels(mongoose);
+    await mongoose.connect(MONGODB_URI);
+    mongoReady = true;
+    console.log('✅ Connected to MongoDB Atlas!');
+
+    const seed = readJsonDb();
+    if ((await models.DoctorModel.countDocuments()) === 0 && seed.doctors?.length) {
+      await models.DoctorModel.insertMany(seed.doctors);
+      console.log(`🌱 Seeded ${seed.doctors.length} doctors into MongoDB.`);
+    }
+    if ((await models.ClinicSettingsModel.countDocuments()) === 0 && seed.settings) {
+      await models.ClinicSettingsModel.create({ key: 'default', ...seed.settings });
+      console.log('🌱 Seeded clinic settings into MongoDB.');
+    }
+    if ((await models.UserModel.countDocuments()) === 0 && seed.users?.length) {
+      const seededUsers = seed.users.map((u) => ({
+        ...u,
+        phone: u.phone || (u.role === 'admin' ? '+91 82698 28203' : '+91 88715 31901'),
+        password: u.password || 'password123',
+      }));
+      await models.UserModel.insertMany(seededUsers);
+      console.log(`🌱 Seeded ${seededUsers.length} users into MongoDB.`);
+    }
+  } catch (err) {
+    console.error('⚠️ MongoDB connection failed, falling back to local db.json:', err.message);
+    mongoReady = false;
+  }
+} else {
+  console.log('ℹ️ MONGODB_URI not set — using local database/db.json');
+}
+
+// ---------------------------------------------------------------------------
+// Live Real-Time Broadcaster (Server-Sent Events)
+// ---------------------------------------------------------------------------
+const sseClients = new Set();
+
+function broadcast(eventType, payload = {}) {
+  const msg = `event: ${eventType}\ndata: ${JSON.stringify({ ...payload, at: new Date().toISOString() })}\n\n`;
+  for (const res of sseClients) {
+    try {
+      res.write(msg);
+    } catch {
+      sseClients.delete(res);
+    }
+  }
 }
 
 function sendJson(res, status, payload) {
@@ -70,14 +138,20 @@ function parseBody(req) {
   });
 }
 
-function normalizePhone(phone = '') {
-  const digits = String(phone).replace(/\D/g, '');
-  if (!digits) return '';
-  if (digits.length === 10) return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
-  if (digits.startsWith('91') && digits.length === 12) {
-    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
-  }
-  return `+${digits}`;
+function matchUser(users, identifier) {
+  const cleaned = String(identifier || '').trim().toLowerCase();
+  const l10 = last10(identifier);
+  return users.find((u) => {
+    if (String(u.email || '').toLowerCase() === cleaned) return true;
+    if (l10 && last10(u.phone) === l10) return true;
+    return false;
+  });
+}
+
+function sanitizeUser(u) {
+  if (!u) return null;
+  const obj = typeof u.toObject === 'function' ? u.toObject() : { ...u };
+  return obj;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -94,91 +168,357 @@ const server = http.createServer(async (req, res) => {
   const pathname = url.pathname;
 
   try {
-    // Health Check
+    // Live SSE Stream
+    if (req.method === 'GET' && pathname === '/api/events') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+        'Access-Control-Allow-Origin': '*',
+      });
+      res.write(`event: connected\ndata: ${JSON.stringify({ mode: mongoReady ? 'mongodb' : 'json' })}\n\n`);
+      sseClients.add(res);
+      req.on('close', () => sseClients.delete(res));
+      return;
+    }
+
+    // Health
     if (req.method === 'GET' && pathname === '/api/health') {
       return sendJson(res, 200, {
         status: 'ok',
         clinic: 'Health Care Clinic',
-        database: 'database/db.json',
+        database: mongoReady ? 'MongoDB Atlas' : 'database/db.json',
+        liveClients: sseClients.size,
         timestamp: new Date().toISOString(),
       });
     }
 
-    // Read Endpoints
-    if (req.method === 'GET' && pathname === '/api/settings') {
-      return sendJson(res, 200, readDb().settings);
-    }
-    if (req.method === 'GET' && pathname === '/api/doctors') {
-      return sendJson(res, 200, readDb().doctors);
-    }
-    if (req.method === 'GET' && pathname === '/api/appointments') {
-      return sendJson(res, 200, readDb().appointments);
-    }
-    if (req.method === 'GET' && pathname === '/api/leads') {
-      return sendJson(res, 200, readDb().leads);
-    }
-    if (req.method === 'GET' && pathname === '/api/reports') {
-      return sendJson(res, 200, readDb().reports);
-    }
-    if (req.method === 'GET' && pathname === '/api/feedback') {
-      return sendJson(res, 200, readDb().feedback);
+    // Bootstrap (fetch full clinic dataset in 1 request)
+    if (req.method === 'GET' && pathname === '/api/bootstrap') {
+      if (mongoReady) {
+        const [doctors, appointments, leads, reports, feedback, settings, users] = await Promise.all([
+          models.DoctorModel.find().lean(),
+          models.AppointmentModel.find().sort({ createdAt: -1 }).lean(),
+          models.LeadModel.find().sort({ createdAt: -1 }).lean(),
+          models.ReportModel.find().sort({ createdAt: -1 }).lean(),
+          models.FeedbackModel.find().sort({ createdAt: -1 }).lean(),
+          models.ClinicSettingsModel.findOne({ key: 'default' }).lean(),
+          models.UserModel.find().lean(),
+        ]);
+        return sendJson(res, 200, {
+          database: 'mongodb',
+          doctors,
+          appointments,
+          leads,
+          reports,
+          feedback,
+          settings: settings || null,
+          users,
+        });
+      }
+      const db = readJsonDb();
+      return sendJson(res, 200, {
+        database: 'json',
+        doctors: db.doctors || [],
+        appointments: db.appointments || [],
+        leads: db.leads || [],
+        reports: db.reports || [],
+        feedback: db.feedback || [],
+        settings: db.settings || null,
+        users: db.users || [],
+      });
     }
 
-    // Create Appointment
+    // ---------------- AUTH ----------------
+    if (req.method === 'POST' && pathname === '/api/auth/login') {
+      const { identifier, password } = await parseBody(req);
+      const users = mongoReady ? await models.UserModel.find().lean() : readJsonDb().users || [];
+      const found = matchUser(users, identifier);
+      if (!found) return sendJson(res, 404, { ok: false, error: 'No account found with this mobile number or email.' });
+      if (found.password !== password) return sendJson(res, 401, { ok: false, error: 'Incorrect password.' });
+      if (mongoReady) {
+        await models.UserModel.updateOne({ id: found.id }, { lastLoginAt: new Date() });
+      }
+      return sendJson(res, 200, { ok: true, user: sanitizeUser(found) });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/register') {
+      const body = await parseBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const users = mongoReady ? await models.UserModel.find().lean() : readJsonDb().users || [];
+      if (users.some((u) => String(u.email || '').toLowerCase() === email)) {
+        return sendJson(res, 409, { ok: false, error: 'An account with this email already exists.' });
+      }
+      const newUser = {
+        ...body,
+        id: body.id || makeId('usr'),
+        email,
+        phone: normalizePhone(body.phone) || body.phone,
+        createdAt: new Date().toISOString(),
+        lastLoginAt: new Date().toISOString(),
+      };
+      if (mongoReady) {
+        await models.UserModel.create(newUser);
+      } else {
+        const db = readJsonDb();
+        db.users.unshift(newUser);
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'users', action: 'create' });
+      return sendJson(res, 201, { ok: true, user: newUser });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/reset-password') {
+      const { identifier, newPassword } = await parseBody(req);
+      const users = mongoReady ? await models.UserModel.find().lean() : readJsonDb().users || [];
+      const found = matchUser(users, identifier);
+      if (!found) return sendJson(res, 404, { ok: false, error: 'No account found with this mobile number or email.' });
+      if (!newPassword || newPassword.length < 6) {
+        return sendJson(res, 400, { ok: false, error: 'Password must be at least 6 characters.' });
+      }
+      if (mongoReady) {
+        await models.UserModel.updateOne({ id: found.id }, { password: newPassword });
+      } else {
+        const db = readJsonDb();
+        db.users = db.users.map((u) => (u.id === found.id ? { ...u, password: newPassword } : u));
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'users', action: 'password_reset' });
+      return sendJson(res, 200, { ok: true });
+    }
+
+    const userPatch = pathname.match(/^\/api\/users\/([^/]+)$/);
+    if (req.method === 'PATCH' && userPatch) {
+      const id = decodeURIComponent(userPatch[1]);
+      const updates = await parseBody(req);
+      let updated = null;
+      if (mongoReady) {
+        updated = await models.UserModel.findOneAndUpdate({ id }, updates, { new: true }).lean();
+      } else {
+        const db = readJsonDb();
+        db.users = db.users.map((u) => (u.id === id ? (updated = { ...u, ...updates }) : u));
+        writeJsonDb(db);
+      }
+      if (!updated) return sendJson(res, 404, { error: 'User not found' });
+      broadcast('data_updated', { resource: 'users', action: 'update' });
+      return sendJson(res, 200, updated);
+    }
+
+    // ---------------- SETTINGS ----------------
+    if (req.method === 'GET' && pathname === '/api/settings') {
+      const data = mongoReady
+        ? await models.ClinicSettingsModel.findOne({ key: 'default' }).lean()
+        : readJsonDb().settings;
+      return sendJson(res, 200, data || {});
+    }
+
+    if (req.method === 'PATCH' && pathname === '/api/settings') {
+      const updates = await parseBody(req);
+      let updated;
+      if (mongoReady) {
+        updated = await models.ClinicSettingsModel.findOneAndUpdate(
+          { key: 'default' },
+          { key: 'default', ...updates },
+          { new: true, upsert: true }
+        ).lean();
+      } else {
+        const db = readJsonDb();
+        db.settings = { ...db.settings, ...updates };
+        updated = db.settings;
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'settings', action: 'update' });
+      return sendJson(res, 200, updated);
+    }
+
+    // ---------------- DOCTORS ----------------
+    if (req.method === 'GET' && pathname === '/api/doctors') {
+      const data = mongoReady ? await models.DoctorModel.find().lean() : readJsonDb().doctors;
+      return sendJson(res, 200, data);
+    }
+
+    if (req.method === 'POST' && pathname === '/api/doctors') {
+      const body = await parseBody(req);
+      const doc = { id: body.id || makeId('doc'), ...body };
+      if (mongoReady) await models.DoctorModel.create(doc);
+      else {
+        const db = readJsonDb();
+        db.doctors.push(doc);
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'doctors', action: 'create' });
+      return sendJson(res, 201, doc);
+    }
+
+    const docPatch = pathname.match(/^\/api\/doctors\/([^/]+)$/);
+    if (req.method === 'PATCH' && docPatch) {
+      const id = decodeURIComponent(docPatch[1]);
+      const updates = await parseBody(req);
+      let updated = null;
+      if (mongoReady) {
+        updated = await models.DoctorModel.findOneAndUpdate({ id }, updates, { new: true }).lean();
+      } else {
+        const db = readJsonDb();
+        db.doctors = db.doctors.map((d) => (d.id === id ? (updated = { ...d, ...updates }) : d));
+        writeJsonDb(db);
+      }
+      if (!updated) return sendJson(res, 404, { error: 'Doctor not found' });
+      broadcast('data_updated', { resource: 'doctors', action: 'update' });
+      return sendJson(res, 200, updated);
+    }
+
+    // ---------------- APPOINTMENTS ----------------
+    if (req.method === 'GET' && pathname === '/api/appointments') {
+      const data = mongoReady
+        ? await models.AppointmentModel.find().sort({ createdAt: -1 }).lean()
+        : readJsonDb().appointments;
+      return sendJson(res, 200, data);
+    }
+
     if (req.method === 'POST' && pathname === '/api/appointments') {
       const body = await parseBody(req);
-      const db = readDb();
       const apt = {
-        id: `APT-${Math.floor(1000 + Math.random() * 9000)}`,
+        id: body.id || makeId('APT'),
         ...body,
         patientPhone: normalizePhone(body.patientPhone),
         status: body.status || 'Confirmed',
         source: body.source || 'API',
         createdAt: new Date().toISOString(),
       };
-      db.appointments.unshift(apt);
-      writeDb(db);
+      if (mongoReady) await models.AppointmentModel.create(apt);
+      else {
+        const db = readJsonDb();
+        db.appointments.unshift(apt);
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'appointments', action: 'create' });
       return sendJson(res, 201, apt);
     }
 
-    // Capture Lead (Website Form / Instagram DM)
-    if (
-      req.method === 'POST' &&
-      (pathname === '/api/leads' || pathname === '/api/webhooks/lead')
-    ) {
+    const aptPatch = pathname.match(/^\/api\/appointments\/([^/]+)$/);
+    if (req.method === 'PATCH' && aptPatch) {
+      const id = decodeURIComponent(aptPatch[1]);
+      const updates = await parseBody(req);
+      let updated = null;
+      if (mongoReady) {
+        updated = await models.AppointmentModel.findOneAndUpdate({ id }, updates, { new: true }).lean();
+      } else {
+        const db = readJsonDb();
+        db.appointments = db.appointments.map((a) => (a.id === id ? (updated = { ...a, ...updates }) : a));
+        writeJsonDb(db);
+      }
+      if (!updated) return sendJson(res, 404, { error: 'Appointment not found' });
+      broadcast('data_updated', { resource: 'appointments', action: 'update' });
+      return sendJson(res, 200, updated);
+    }
+
+    // ---------------- LEADS ----------------
+    if (req.method === 'GET' && pathname === '/api/leads') {
+      const data = mongoReady
+        ? await models.LeadModel.find().sort({ createdAt: -1 }).lean()
+        : readJsonDb().leads;
+      return sendJson(res, 200, data);
+    }
+
+    if (req.method === 'POST' && (pathname === '/api/leads' || pathname === '/api/webhooks/lead')) {
       const body = await parseBody(req);
-      const db = readDb();
       const lead = {
-        id: `LD-${Math.floor(1000 + Math.random() * 9000)}`,
+        id: body.id || makeId('LD'),
+        ...body,
         name: body.name || 'New Lead',
         phone: normalizePhone(body.phone),
-        email: body.email || '',
         source: body.source || 'Website Form',
         interest: body.interest || 'General Consultation',
-        stage: 'New Lead',
-        notes: body.notes || '',
+        stage: body.stage || 'New Lead',
         createdAt: new Date().toISOString(),
       };
-      db.leads.unshift(lead);
-      writeDb(db);
+      if (mongoReady) await models.LeadModel.create(lead);
+      else {
+        const db = readJsonDb();
+        db.leads.unshift(lead);
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'leads', action: 'create' });
       return sendJson(res, 201, { saved: true, lead });
     }
 
-    // Save Feedback
+    const leadPatch = pathname.match(/^\/api\/leads\/([^/]+)$/);
+    if (req.method === 'PATCH' && leadPatch) {
+      const id = decodeURIComponent(leadPatch[1]);
+      const updates = await parseBody(req);
+      let updated = null;
+      if (mongoReady) {
+        updated = await models.LeadModel.findOneAndUpdate({ id }, updates, { new: true }).lean();
+      } else {
+        const db = readJsonDb();
+        db.leads = db.leads.map((l) => (l.id === id ? (updated = { ...l, ...updates }) : l));
+        writeJsonDb(db);
+      }
+      if (!updated) return sendJson(res, 404, { error: 'Lead not found' });
+      broadcast('data_updated', { resource: 'leads', action: 'update' });
+      return sendJson(res, 200, updated);
+    }
+
+    // ---------------- REPORTS ----------------
+    if (req.method === 'GET' && pathname === '/api/reports') {
+      const data = mongoReady
+        ? await models.ReportModel.find().sort({ createdAt: -1 }).lean()
+        : readJsonDb().reports;
+      return sendJson(res, 200, data);
+    }
+
+    if (req.method === 'POST' && pathname === '/api/reports') {
+      const body = await parseBody(req);
+      const report = { id: body.id || makeId('RPT'), ...body, createdAt: new Date().toISOString() };
+      if (mongoReady) await models.ReportModel.create(report);
+      else {
+        const db = readJsonDb();
+        db.reports.unshift(report);
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'reports', action: 'create' });
+      return sendJson(res, 201, report);
+    }
+
+    const reportPatch = pathname.match(/^\/api\/reports\/([^/]+)$/);
+    if (req.method === 'PATCH' && reportPatch) {
+      const id = decodeURIComponent(reportPatch[1]);
+      const updates = await parseBody(req);
+      let updated = null;
+      if (mongoReady) {
+        updated = await models.ReportModel.findOneAndUpdate({ id }, updates, { new: true }).lean();
+      } else {
+        const db = readJsonDb();
+        db.reports = db.reports.map((r) => (r.id === id ? (updated = { ...r, ...updates }) : r));
+        writeJsonDb(db);
+      }
+      if (!updated) return sendJson(res, 404, { error: 'Report not found' });
+      broadcast('data_updated', { resource: 'reports', action: 'update' });
+      return sendJson(res, 200, updated);
+    }
+
+    // ---------------- FEEDBACK ----------------
+    if (req.method === 'GET' && pathname === '/api/feedback') {
+      const data = mongoReady
+        ? await models.FeedbackModel.find().sort({ createdAt: -1 }).lean()
+        : readJsonDb().feedback;
+      return sendJson(res, 200, data);
+    }
+
     if (req.method === 'POST' && pathname === '/api/feedback') {
       const body = await parseBody(req);
-      const db = readDb();
-      const entry = {
-        id: `FB-${Math.floor(1000 + Math.random() * 9000)}`,
-        ...body,
-        createdAt: new Date().toISOString(),
-      };
-      db.feedback.unshift(entry);
-      writeDb(db);
+      const entry = { id: body.id || makeId('FB'), ...body, createdAt: new Date().toISOString() };
+      if (mongoReady) await models.FeedbackModel.create(entry);
+      else {
+        const db = readJsonDb();
+        db.feedback.unshift(entry);
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'feedback', action: 'create' });
       return sendJson(res, 201, entry);
     }
 
-    // Meta WhatsApp Webhook Verification (GET hub.challenge)
+    // ---------------- WHATSAPP WEBHOOKS ----------------
     if (req.method === 'GET' && pathname === '/api/webhooks/whatsapp') {
       const mode = url.searchParams.get('hub.mode');
       const token = url.searchParams.get('hub.verify_token');
@@ -190,10 +530,9 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 403, { error: 'Verification token mismatch' });
     }
 
-    // Inbound WhatsApp Cloud API Webhook (POST)
     if (req.method === 'POST' && pathname === '/api/webhooks/whatsapp') {
       const payload = await parseBody(req);
-      console.log('Inbound WhatsApp webhook:', JSON.stringify(payload).slice(0, 300));
+      broadcast('whatsapp_message', { payload });
       return sendJson(res, 200, { received: true });
     }
 
@@ -205,6 +544,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Health Care Clinic Backend API running at http://localhost:${PORT}`);
-  console.log(`Connected to database: ${DB_PATH}`);
+  console.log(`Health Care Clinic API running at http://localhost:${PORT}`);
+  console.log(`Live real-time stream: http://localhost:${PORT}/api/events`);
 });
