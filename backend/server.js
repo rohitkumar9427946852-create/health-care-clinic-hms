@@ -56,10 +56,11 @@ try {
 }
 
 const PORT = Number(process.env.PORT || 4000);
-const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
+const MONGODB_URI = (process.env.MONGODB_URI || '').trim().replace(/^['"]|['"]$/g, '');
 const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || 'healthcare_clinic_verify_2026';
 
 let mongoReady = false;
+let mongoError = null;
 let models = null;
 
 function readJsonDb() {
@@ -89,17 +90,25 @@ function makeId(prefix) {
   return `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
-// Connect to MongoDB Atlas
+// Connect to MongoDB Atlas (tries default DNS first, falls back to 8.8.8.8/1.1.1.1 on querySrv errors)
 if (MONGODB_URI) {
   try {
-    const dns = await import('node:dns');
-    dns.setServers(['8.8.8.8', '1.1.1.1']);
-
     const mongoose = (await import('mongoose')).default;
     const { createModels } = await import('../database/mongoModels.js');
     models = createModels(mongoose);
-    await mongoose.connect(MONGODB_URI);
+    try {
+      await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+    } catch (firstErr) {
+      if (String(firstErr?.message || '').includes('querySrv')) {
+        const dns = await import('node:dns');
+        dns.setServers(['8.8.8.8', '1.1.1.1']);
+        await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+      } else {
+        throw firstErr;
+      }
+    }
     mongoReady = true;
+    mongoError = null;
     console.log('✅ Connected to MongoDB Atlas!');
 
     const seed = readJsonDb();
@@ -134,10 +143,12 @@ if (MONGODB_URI) {
       console.log('🌱 Added Dr. Santosh Verma login account to MongoDB.');
     }
   } catch (err) {
-    console.error('⚠️ MongoDB connection failed, falling back to local db.json:', err.message);
+    mongoError = err?.message || 'Unknown MongoDB error';
+    console.error('⚠️ MongoDB connection failed, falling back to local db.json:', mongoError);
     mongoReady = false;
   }
 } else {
+  mongoError = 'MONGODB_URI environment variable is not set';
   console.log('ℹ️ MONGODB_URI not set — using local database/db.json');
 }
 
@@ -235,6 +246,8 @@ const server = http.createServer(async (req, res) => {
         status: 'ok',
         clinic: 'Health Care Clinic',
         database: mongoReady ? 'MongoDB Atlas' : 'database/db.json',
+        mongoConfigured: Boolean(MONGODB_URI),
+        mongoError: mongoReady ? null : mongoError,
         liveClients: sseClients.size,
         timestamp: new Date().toISOString(),
       });
