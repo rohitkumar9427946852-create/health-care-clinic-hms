@@ -20,10 +20,16 @@ const PortalRouter: React.FC = () => {
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [autoTab, setAutoTab] = useState<AutoTab>('simulator');
 
+  const handleSelectSection = (section: NavSection) => {
+    setActiveSection(section);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleBookDoctor = (doctorId?: string) => {
     setPreselectDoctorId(doctorId || null);
     setActiveSection('appointments');
     setBookingModalOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleOpenAutomationTab = (tab: AutoTab) => {
@@ -43,7 +49,7 @@ const PortalRouter: React.FC = () => {
   return (
     <AppShell
       activeSection={activeSection}
-      onSelect={setActiveSection}
+      onSelect={handleSelectSection}
       onQuickBook={handleBookDoctor}
       onOpenAutomationTab={handleOpenAutomationTab}
     >

@@ -85,6 +85,19 @@ if (MONGODB_URI) {
       }));
       await models.UserModel.insertMany(seededUsers);
       console.log(`🌱 Seeded ${seededUsers.length} users into MongoDB.`);
+    } else if (!(await models.UserModel.exists({ id: 'usr-doc-santosh' }))) {
+      await models.UserModel.create({
+        id: 'usr-doc-santosh',
+        name: 'Dr. Santosh Verma',
+        email: 'santosh@healthcareclinic.in',
+        phone: '+91 82698 28203',
+        password: 'password123',
+        role: 'doctor',
+        avatarColor: 'bg-indigo-600',
+        specialization: 'Consultant Doctor',
+        linkedDoctorId: 'doc-3',
+      });
+      console.log('🌱 Added Dr. Santosh Verma login account to MongoDB.');
     }
   } catch (err) {
     console.error('⚠️ MongoDB connection failed, falling back to local db.json:', err.message);

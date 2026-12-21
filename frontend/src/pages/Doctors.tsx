@@ -6,6 +6,7 @@ import {
   Globe,
   Mail,
   MapPin,
+  Pencil,
   Phone,
   Plus,
   Search,
@@ -20,11 +21,72 @@ interface DoctorsViewProps {
 }
 
 export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
-  const { doctors, currentUser, settings, addDoctor, updateDoctorStatus } = useHMS();
+  const { doctors, currentUser, settings, addDoctor, updateDoctor, updateDoctorStatus } = useHMS();
   const [search, setSearch] = useState('');
   const [specialtyFilter, setSpecialtyFilter] = useState('All');
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingDoctor, setEditingDoctor] = useState<Doctor | null>(null);
+
+  // Edit doctor fields
+  const [editName, setEditName] = useState('');
+  const [editSpecialty, setEditSpecialty] = useState('');
+  const [editDepartment, setEditDepartment] = useState('');
+  const [editQualifications, setEditQualifications] = useState('');
+  const [editExperience, setEditExperience] = useState(0);
+  const [editFee, setEditFee] = useState(500);
+  const [editRoom, setEditRoom] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editLanguages, setEditLanguages] = useState('');
+  const [editSlots, setEditSlots] = useState('');
+  const [editBio, setEditBio] = useState('');
+
+  const openEditDoctor = (doc: Doctor) => {
+    setEditingDoctor(doc);
+    setEditName(doc.name);
+    setEditSpecialty(doc.specialty);
+    setEditDepartment(doc.department);
+    setEditQualifications(doc.qualifications);
+    setEditExperience(doc.experienceYears);
+    setEditFee(doc.fee);
+    setEditRoom(doc.room);
+    setEditPhone(doc.phone);
+    setEditEmail(doc.email);
+    setEditLanguages(doc.languages.join(', '));
+    setEditSlots(doc.timeSlots.join(', '));
+    setEditBio(doc.bio);
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingDoctor) return;
+    const updates: Partial<Doctor> = {
+      name: editName.trim() || editingDoctor.name,
+      specialty: editSpecialty.trim() || editingDoctor.specialty,
+      department: editDepartment.trim() || editingDoctor.department,
+      qualifications: editQualifications.trim() || editingDoctor.qualifications,
+      experienceYears: Number(editExperience) || 0,
+      fee: Number(editFee) || 500,
+      room: editRoom.trim() || editingDoctor.room,
+      phone: editPhone.trim() || editingDoctor.phone,
+      email: editEmail.trim() || editingDoctor.email,
+      languages: editLanguages
+        .split(',')
+        .map((l) => l.trim())
+        .filter(Boolean),
+      timeSlots: editSlots
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      bio: editBio.trim(),
+    };
+    updateDoctor(editingDoctor.id, updates);
+    if (selectedDoctor?.id === editingDoctor.id) {
+      setSelectedDoctor({ ...selectedDoctor, ...updates });
+    }
+    setEditingDoctor(null);
+  };
 
   // Add doctor form state
   const [name, setName] = useState('');
@@ -108,7 +170,7 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             className="input pl-10"
-            placeholder="Search doctor name, specialty, or language..."
+            placeholder="Search doctor or specialty..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -119,7 +181,7 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
               key={spec}
               type="button"
               onClick={() => setSpecialtyFilter(spec)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full px-3.5 py-2 text-xs font-semibold transition sm:py-1.5 ${
                 specialtyFilter === spec
                   ? 'bg-brand-600 text-white shadow-sm'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
@@ -211,7 +273,7 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
               <button
                 type="button"
                 onClick={() => onBookDoctor(doc.id)}
-                className="btn-primary flex-1 py-2 text-xs"
+                className="btn-primary flex-1 py-2.5 text-xs sm:py-2"
               >
                 <CalendarPlus className="h-3.5 w-3.5" />
                 Book Slot
@@ -219,7 +281,7 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
               <button
                 type="button"
                 onClick={() => setSelectedDoctor(doc)}
-                className="btn-secondary py-2 text-xs"
+                className="btn-secondary py-2.5 text-xs sm:py-2"
               >
                 Full Details
               </button>
@@ -268,6 +330,16 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
                       <option value="On Break">On Break</option>
                       <option value="Off Duty">Off Duty</option>
                     </select>
+                  )}
+                  {(canManage || currentUser?.linkedDoctorId === selectedDoctor.id) && (
+                    <button
+                      type="button"
+                      onClick={() => openEditDoctor(selectedDoctor)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:border-brand-800 dark:bg-brand-900/30 dark:text-brand-300"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      Edit Details
+                    </button>
                   )}
                 </div>
               </div>
@@ -320,6 +392,82 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Edit Doctor Modal */}
+      <Modal
+        open={Boolean(editingDoctor)}
+        onClose={() => setEditingDoctor(null)}
+        title={`Edit ${editingDoctor?.name || 'Doctor'}`}
+        subtitle="Update degree, fee, room, slots & bio — saves directly to MongoDB"
+        maxWidth="max-w-2xl"
+      >
+        <form onSubmit={handleSaveEdit} className="space-y-4">
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <div>
+              <label className="label">Full Name *</label>
+              <input className="input" value={editName} onChange={(e) => setEditName(e.target.value)} required />
+            </div>
+            <div>
+              <label className="label">Specialty *</label>
+              <input className="input" value={editSpecialty} onChange={(e) => setEditSpecialty(e.target.value)} required />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label">Degree / Qualifications *</label>
+              <input
+                className="input"
+                value={editQualifications}
+                onChange={(e) => setEditQualifications(e.target.value)}
+                placeholder="Enter exact degree & university"
+                required
+              />
+            </div>
+            <div>
+              <label className="label">Department</label>
+              <input className="input" value={editDepartment} onChange={(e) => setEditDepartment(e.target.value)} />
+            </div>
+            <div>
+              <label className="label">Experience (Years)</label>
+              <input type="number" className="input" value={editExperience} onChange={(e) => setEditExperience(Number(e.target.value))} />
+            </div>
+            <div>
+              <label className="label">Consultation Fee ({settings.currency})</label>
+              <input type="number" className="input" value={editFee} onChange={(e) => setEditFee(Number(e.target.value))} />
+            </div>
+            <div>
+              <label className="label">Chamber / Room</label>
+              <input className="input" value={editRoom} onChange={(e) => setEditRoom(e.target.value)} />
+            </div>
+            <div>
+              <label className="label">Phone Number</label>
+              <input className="input" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
+            </div>
+            <div>
+              <label className="label">Email</label>
+              <input type="email" className="input" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
+            </div>
+            <div>
+              <label className="label">Languages (comma-separated)</label>
+              <input className="input" value={editLanguages} onChange={(e) => setEditLanguages(e.target.value)} placeholder="Hindi, English" />
+            </div>
+            <div>
+              <label className="label">Time Slots (comma-separated)</label>
+              <input className="input" value={editSlots} onChange={(e) => setEditSlots(e.target.value)} placeholder="09:00 AM, 10:30 AM, 05:00 PM" />
+            </div>
+          </div>
+          <div>
+            <label className="label">Doctor Bio / Treatments</label>
+            <textarea className="input min-h-[85px]" value={editBio} onChange={(e) => setEditBio(e.target.value)} />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setEditingDoctor(null)} className="btn-secondary">
+              Cancel
+            </button>
+            <button type="submit" className="btn-primary">
+              Save Changes
+            </button>
+          </div>
+        </form>
       </Modal>
 
       {/* Add Doctor Modal */}

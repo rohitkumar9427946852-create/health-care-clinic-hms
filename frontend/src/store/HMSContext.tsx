@@ -116,6 +116,7 @@ interface HMSContextValue {
   logout: () => void;
   updateProfile: (updates: Partial<UserProfile>) => void;
   addDoctor: (doctor: Omit<Doctor, 'id' | 'rating' | 'reviewCount' | 'avatarInitials' | 'avatarGradient'>) => void;
+  updateDoctor: (doctorId: string, updates: Partial<Doctor>) => void;
   updateDoctorStatus: (doctorId: string, status: DoctorStatus) => void;
   addAppointment: (
     apt: Omit<
@@ -438,6 +439,24 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       notify('Doctor profile added', `${newDoc.name} is now bookable in Appointments & WhatsApp Bot.`, 'success');
     },
     [state.doctors.length, notify]
+  );
+
+  const updateDoctor = useCallback(
+    (doctorId: string, updates: Partial<Doctor>) => {
+      setState((prev) => ({
+        ...prev,
+        doctors: prev.doctors.map((d) => {
+          if (d.id !== doctorId) return d;
+          const nextName = updates.name || d.name;
+          const parts = nextName.replace(/^Dr\.\s*/i, '').trim().split(/\s+/);
+          const initials = parts.map((p) => p[0]?.toUpperCase() || '').join('').slice(0, 2) || d.avatarInitials;
+          return { ...d, ...updates, avatarInitials: initials };
+        }),
+      }));
+      void hmsApi.updateDoctor(doctorId, updates);
+      notify('Doctor details saved', 'Updated info is synced live across all devices.', 'success');
+    },
+    [notify]
   );
 
   const updateDoctorStatus = useCallback(
@@ -795,6 +814,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logout,
         updateProfile,
         addDoctor,
+        updateDoctor,
         updateDoctorStatus,
         addAppointment,
         updateAppointmentStatus,

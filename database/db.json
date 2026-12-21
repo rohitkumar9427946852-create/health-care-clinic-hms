@@ -41,7 +41,8 @@
   ],
   "users": [
     { "id": "usr-admin", "name": "Dr. A.K. Verma", "email": "admin@healthcareclinic.in", "role": "admin" },
-    { "id": "usr-doc", "name": "Dr. V.K. Verma", "email": "doctor@healthcareclinic.in", "role": "doctor" },
+    { "id": "usr-doc", "name": "Dr. V.K. Verma", "email": "doctor@healthcareclinic.in", "role": "doctor", "linkedDoctorId": "doc-2" },
+    { "id": "usr-doc-santosh", "name": "Dr. Santosh Verma", "email": "santosh@healthcareclinic.in", "role": "doctor", "linkedDoctorId": "doc-3" },
     { "id": "usr-patient", "name": "Guest Patient", "email": "patient@healthcareclinic.in", "role": "patient" },
     { "id": "usr-staff", "name": "Front Desk Staff", "email": "staff@healthcareclinic.in", "role": "staff" }
   ],
