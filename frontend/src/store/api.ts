@@ -4,9 +4,10 @@
  * Set VITE_API_URL in frontend/.env when deploying live (e.g., Render/Railway).
  */
 
+const envObj = (import.meta as unknown as { env?: { VITE_API_URL?: string; PROD?: boolean } }).env;
+
 export const API_URL: string =
-  (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL ||
-  'http://localhost:4000/api';
+  envObj?.VITE_API_URL || (envObj?.PROD ? '/api' : 'http://localhost:4000/api');
 
 async function request<T>(path: string, options?: RequestInit): Promise<T | null> {
   try {

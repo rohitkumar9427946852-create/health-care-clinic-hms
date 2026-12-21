@@ -13,6 +13,40 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DB_PATH = path.resolve(__dirname, '..', 'database', 'db.json');
+const FRONTEND_DIST = path.resolve(__dirname, '..', 'frontend', 'dist');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+};
+
+function serveStaticFrontend(req, res, pathname) {
+  if (req.method !== 'GET' || pathname.startsWith('/api/')) return false;
+  if (!fs.existsSync(FRONTEND_DIST)) return false;
+
+  const safePath = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
+  let filePath = path.join(FRONTEND_DIST, safePath === '/' ? 'index.html' : safePath);
+
+  if (!filePath.startsWith(FRONTEND_DIST)) return false;
+  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    filePath = path.join(FRONTEND_DIST, 'index.html');
+  }
+  const ext = path.extname(filePath).toLowerCase();
+  res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+  fs.createReadStream(filePath).pipe(res);
+  return true;
+}
 
 try {
   const dotenv = await import('dotenv');
@@ -548,6 +582,9 @@ const server = http.createServer(async (req, res) => {
       broadcast('whatsapp_message', { payload });
       return sendJson(res, 200, { received: true });
     }
+
+    // Serve built React frontend (single-server Render hosting!)
+    if (serveStaticFrontend(req, res, pathname)) return;
 
     return sendJson(res, 404, { error: `Route not found: ${req.method} ${pathname}` });
   } catch (err) {
