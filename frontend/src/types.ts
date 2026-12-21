@@ -1,0 +1,191 @@
+export type UserRole = 'admin' | 'doctor' | 'patient' | 'staff';
+
+export type NavSection =
+  | 'dashboard'
+  | 'doctors'
+  | 'appointments'
+  | 'crm'
+  | 'reports'
+  | 'feedback'
+  | 'automation'
+  | 'profile';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  phone: string; // E.164 or formatted WhatsApp number
+  password: string;
+  role: UserRole;
+  avatarColor: string;
+  // Saved personal / clinical details for future visits
+  dateOfBirth?: string;
+  gender?: 'Male' | 'Female' | 'Other' | 'Prefer not to say';
+  bloodGroup?: string;
+  address?: string;
+  emergencyContact?: string;
+  insuranceId?: string;
+  medicalNotes?: string;
+  // Doctor / staff specific
+  specialization?: string;
+  licenseNumber?: string;
+  linkedDoctorId?: string;
+  createdAt: string;
+  lastLoginAt: string;
+}
+
+export type DoctorStatus = 'Available' | 'In Consultation' | 'On Break' | 'Off Duty';
+
+export interface Doctor {
+  id: string;
+  name: string;
+  specialty: string;
+  department: string;
+  qualifications: string;
+  experienceYears: number;
+  fee: number;
+  room: string;
+  phone: string;
+  email: string;
+  rating: number;
+  reviewCount: number;
+  status: DoctorStatus;
+  availableDays: string[];
+  timeSlots: string[];
+  languages: string[];
+  bio: string;
+  avatarInitials: string;
+  avatarGradient: string;
+}
+
+export type AppointmentStatus =
+  | 'Confirmed'
+  | 'Checked-In'
+  | 'Completed'
+  | 'Cancelled'
+  | 'No-Show';
+
+export type LeadSource = 'WhatsApp Bot' | 'Website Form' | 'Instagram DM' | 'Walk-In' | 'Phone';
+
+export interface Appointment {
+  id: string;
+  patientName: string;
+  patientPhone: string;
+  patientEmail: string;
+  patientId?: string;
+  doctorId: string;
+  doctorName: string;
+  specialty: string;
+  date: string; // YYYY-MM-DD
+  timeSlot: string; // e.g., "10:30 AM"
+  reason: string;
+  status: AppointmentStatus;
+  source: LeadSource;
+  calendarSynced: boolean;
+  calendarEventId?: string;
+  sheetSynced: boolean;
+  reminder24hSent: boolean;
+  reminder2hSent: boolean;
+  followUpSent: boolean;
+  reviewRequested: boolean;
+  notes?: string;
+  createdAt: string;
+}
+
+export type LeadStage = 'New Lead' | 'Contacted' | 'Booked' | 'Visited' | 'Follow-Up';
+
+export interface LeadRecord {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  source: LeadSource;
+  interest: string;
+  stage: LeadStage;
+  assignedTo: string;
+  preferredSlot?: string;
+  notes: string;
+  sheetRowNumber: number;
+  createdAt: string;
+  lastContactedAt?: string;
+}
+
+export type ReportStatus = 'Normal' | 'Needs Attention' | 'Critical' | 'Pending Review';
+
+export interface ReportMetric {
+  label: string;
+  value: string;
+  reference: string;
+  flag: 'Normal' | 'High' | 'Low';
+}
+
+export interface MedicalReport {
+  id: string;
+  patientName: string;
+  patientEmail: string;
+  patientPhone: string;
+  doctorId: string;
+  doctorName: string;
+  title: string;
+  category: 'Lab Blood Work' | 'Imaging & X-Ray' | 'Dental Scan' | 'Physio Assessment' | 'Cardiology' | 'Prescription';
+  date: string;
+  status: ReportStatus;
+  fileName: string;
+  fileSize: string;
+  summary: string;
+  metrics: ReportMetric[];
+  whatsappNotified: boolean;
+}
+
+export interface FeedbackEntry {
+  id: string;
+  patientName: string;
+  patientEmail: string;
+  doctorId: string;
+  doctorName: string;
+  appointmentId?: string;
+  rating: number;
+  category: 'Consultation' | 'Wait Time' | 'Cleanliness' | 'Booking Experience' | 'Reports & Lab';
+  comment: string;
+  googleReviewClicked: boolean;
+  source: 'Patient Portal' | 'WhatsApp Follow-Up' | 'Google Reviews';
+  createdAt: string;
+}
+
+export interface AutomationRule {
+  id: string;
+  name: string;
+  description: string;
+  trigger: string;
+  channel: 'WhatsApp' | 'Google Calendar' | 'Google Sheets' | 'Instagram + Web';
+  enabled: boolean;
+  runsCount: number;
+  successRate: number;
+  lastRunAt: string;
+}
+
+export interface AutomationLog {
+  id: string;
+  timestamp: string;
+  workflow: string;
+  channel: 'WhatsApp' | 'Google Calendar' | 'Google Sheets' | 'Instagram' | 'Website Form';
+  recipient: string;
+  summary: string;
+  status: 'Delivered' | 'Synced' | 'Scheduled' | 'Error';
+}
+
+export interface ClinicSettings {
+  clinicName: string;
+  tagline: string;
+  phone: string;
+  email: string;
+  address: string;
+  workingHours: string;
+  currency: string;
+  whatsappNumber: string;
+  googleCalendarId: string;
+  googleSheetUrl: string;
+  googleReviewUrl: string;
+  n8nWebhookUrl: string;
+  timezone: string;
+}

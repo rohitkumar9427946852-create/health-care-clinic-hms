@@ -1,0 +1,481 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Calendar,
+  CalendarPlus,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  MessageCircle,
+  Search,
+  Send,
+  Star,
+} from 'lucide-react';
+import { useHMS } from '../store/HMSContext';
+import { Appointment, AppointmentStatus, LeadSource } from '../types';
+import { buildGoogleCalendarUrl, downloadIcsFile, exportToCsv, formatDateReadable, todayIso } from '../utils';
+import { Modal, SectionHeader, StatusBadge } from '../shared/UI';
+
+interface AppointmentsViewProps {
+  preselectDoctorId?: string | null;
+  bookingModalOpen: boolean;
+  setBookingModalOpen: (open: boolean) => void;
+}
+
+export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
+  preselectDoctorId,
+  bookingModalOpen,
+  setBookingModalOpen,
+}) => {
+  const {
+    currentUser,
+    doctors,
+    appointments,
+    settings,
+    addAppointment,
+    updateAppointmentStatus,
+    triggerReminder,
+  } = useHMS();
+
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [sourceFilter, setSourceFilter] = useState<string>('All');
+
+  // Booking form state
+  const [doctorId, setDoctorId] = useState(preselectDoctorId || doctors[0]?.id || '');
+  const [date, setDate] = useState(todayIso());
+  const [timeSlot, setTimeSlot] = useState('');
+  const [patientName, setPatientName] = useState(currentUser?.role === 'patient' ? currentUser.name : '');
+  const [patientPhone, setPatientPhone] = useState(currentUser?.role === 'patient' ? currentUser.phone : '');
+  const [patientEmail, setPatientEmail] = useState(currentUser?.role === 'patient' ? currentUser.email : '');
+  const [source, setSource] = useState<LeadSource>('WhatsApp Bot');
+  const [reason, setReason] = useState('');
+
+  React.useEffect(() => {
+    if (preselectDoctorId) {
+      setDoctorId(preselectDoctorId);
+      const doc = doctors.find((d) => d.id === preselectDoctorId);
+      if (doc) setTimeSlot(doc.timeSlots[0] || '10:00 AM');
+    }
+  }, [preselectDoctorId, doctors]);
+
+  const selectedDoc = doctors.find((d) => d.id === doctorId) || doctors[0];
+  const isPatient = currentUser?.role === 'patient';
+  const isDoctor = currentUser?.role === 'doctor';
+  const canManage = currentUser?.role === 'admin' || currentUser?.role === 'staff' || isDoctor;
+
+  const visibleAppointments = useMemo(() => {
+    return appointments.filter((a) => {
+      if (isPatient && a.patientEmail.toLowerCase() !== currentUser.email.toLowerCase()) return false;
+      if (isDoctor && currentUser.linkedDoctorId && a.doctorId !== currentUser.linkedDoctorId) return false;
+      if (statusFilter !== 'All' && a.status !== statusFilter) return false;
+      if (sourceFilter !== 'All' && a.source !== sourceFilter) return false;
+      const q = search.trim().toLowerCase();
+      if (
+        q &&
+        !a.patientName.toLowerCase().includes(q) &&
+        !a.doctorName.toLowerCase().includes(q) &&
+        !a.id.toLowerCase().includes(q) &&
+        !a.reason.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [appointments, currentUser, isPatient, isDoctor, statusFilter, sourceFilter, search]);
+
+  const handleBook = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDoc || !patientName.trim() || !patientPhone.trim()) return;
+    addAppointment({
+      patientName: patientName.trim(),
+      patientPhone: patientPhone.trim(),
+      patientEmail: patientEmail.trim() || 'patient@example.com',
+      patientId: currentUser?.role === 'patient' ? currentUser.id : undefined,
+      doctorId: selectedDoc.id,
+      doctorName: selectedDoc.name,
+      specialty: selectedDoc.specialty,
+      date,
+      timeSlot: timeSlot || selectedDoc.timeSlots[0] || '10:00 AM',
+      reason: reason.trim() || 'General consultation',
+      status: 'Confirmed',
+      source,
+    });
+    setBookingModalOpen(false);
+    setReason('');
+  };
+
+  const handleExportSheetsCsv = () => {
+    exportToCsv(
+      'HealthCareClinic_Appointments_GoogleSheets.csv',
+      ['ID', 'Date', 'Slot', 'Patient', 'Phone', 'Email', 'Doctor', 'Specialty', 'Source', 'Status', 'CalendarSynced', 'Reminder24h', 'Reminder2h'],
+      visibleAppointments.map((a) => [
+        a.id,
+        a.date,
+        a.timeSlot,
+        a.patientName,
+        a.patientPhone,
+        a.patientEmail,
+        a.doctorName,
+        a.specialty,
+        a.source,
+        a.status,
+        a.calendarSynced,
+        a.reminder24hSent,
+        a.reminder2hSent,
+      ])
+    );
+  };
+
+  return (
+    <div>
+      <SectionHeader
+        badge="APPOINTMENTS & CALENDAR"
+        title="24/7 Booking & Automated Reminders"
+        description="Every booking syncs to Google Calendar (.ics & direct link), saves to Google Sheets CSV, and supports one-click WhatsApp reminders & review requests."
+        actions={
+          <>
+            <button type="button" onClick={handleExportSheetsCsv} className="btn-secondary">
+              <Download className="h-4 w-4" />
+              Export for Google Sheets
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (selectedDoc && !timeSlot) setTimeSlot(selectedDoc.timeSlots[0] || '10:00 AM');
+                setBookingModalOpen(true);
+              }}
+              className="btn-primary"
+            >
+              <CalendarPlus className="h-4 w-4" />
+              New Appointment
+            </button>
+          </>
+        }
+      />
+
+      {/* Filter Bar */}
+      <div className="card mb-6 grid gap-3 p-4 md:grid-cols-4">
+        <div className="relative md:col-span-2">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            className="input pl-10"
+            placeholder="Search patient, doctor, ID, or reason..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <select className="input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="All">All Statuses</option>
+          {(['Confirmed', 'Checked-In', 'Completed', 'Cancelled', 'No-Show'] as AppointmentStatus[]).map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+        <select className="input" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}>
+          <option value="All">All Booking Sources</option>
+          {(['WhatsApp Bot', 'Website Form', 'Instagram DM', 'Walk-In', 'Phone'] as LeadSource[]).map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Mobile Card List (No Sideways Scroll) */}
+      <div className="space-y-3 md:hidden">
+        {visibleAppointments.map((apt: Appointment) => (
+          <div key={apt.id} className="card space-y-3 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{apt.patientName}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {apt.id} • {apt.patientPhone}
+                </p>
+              </div>
+              <StatusBadge status={apt.status} />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/50">
+              <div>
+                <p className="text-[10px] font-semibold uppercase text-slate-400">Doctor</p>
+                <p className="font-semibold text-slate-800 dark:text-slate-200">{apt.doctorName}</p>
+                <p className="text-[11px] text-brand-700 dark:text-brand-400">{apt.specialty}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase text-slate-400">Slot</p>
+                <p className="font-semibold text-slate-800 dark:text-slate-200">{apt.timeSlot}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">{formatDateReadable(apt.date)}</p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {canManage && (
+                <select
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  value={apt.status}
+                  onChange={(e) => updateAppointmentStatus(apt.id, e.target.value as AppointmentStatus)}
+                >
+                  <option value="Confirmed">Confirmed</option>
+                  <option value="Checked-In">Checked-In</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Cancelled">Cancelled</option>
+                  <option value="No-Show">No-Show</option>
+                </select>
+              )}
+              <a
+                href={buildGoogleCalendarUrl(apt, settings.address)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <Calendar className="h-3 w-3 text-sky-600" />
+                GCal
+              </a>
+              <button
+                type="button"
+                onClick={() => downloadIcsFile(apt, settings.address)}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                .ics
+              </button>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => triggerReminder(apt.id, apt.reminder24hSent ? '2h' : '24h')}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                >
+                  <MessageCircle className="h-3 w-3" />
+                  {apt.reminder2hSent ? '2h Sent' : apt.reminder24hSent ? 'Send 2h' : 'Remind'}
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+        {!visibleAppointments.length && (
+          <div className="card p-8 text-center text-sm text-slate-400">
+            No appointments match your current filter.
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Appointments Table */}
+      <div className="card hidden overflow-hidden md:block">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[780px] text-left text-sm">
+            <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
+              <tr>
+                <th className="px-4 py-3 font-semibold">Patient</th>
+                <th className="px-3 py-3 font-semibold">Doctor</th>
+                <th className="px-3 py-3 font-semibold">Slot</th>
+                <th className="px-3 py-3 font-semibold">Source & Sync</th>
+                <th className="px-3 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {visibleAppointments.map((apt: Appointment) => (
+                <tr key={apt.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                  <td className="px-4 py-3.5">
+                    <p className="font-bold text-slate-900 dark:text-white">{apt.patientName}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {apt.id} • {apt.patientPhone}
+                    </p>
+                    <p className="mt-0.5 max-w-[190px] truncate text-xs text-slate-400">{apt.reason}</p>
+                  </td>
+                  <td className="px-3 py-3.5">
+                    <p className="whitespace-nowrap font-semibold text-slate-800 dark:text-slate-200">{apt.doctorName}</p>
+                    <p className="text-xs text-brand-700 dark:text-brand-400">{apt.specialty}</p>
+                  </td>
+                  <td className="px-3 py-3.5 whitespace-nowrap">
+                    <p className="font-semibold text-slate-800 dark:text-slate-200">{apt.timeSlot}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{formatDateReadable(apt.date)}</p>
+                  </td>
+                  <td className="px-3 py-3.5 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      {apt.source}
+                    </span>
+                    <div className="mt-1 flex items-center gap-2 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                      <span className="inline-flex items-center gap-0.5">
+                        <CheckCircle2 className="h-3 w-3" /> Cal
+                      </span>
+                      <span className="inline-flex items-center gap-0.5">
+                        <CheckCircle2 className="h-3 w-3" /> Sheet
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3.5">
+                    {canManage ? (
+                      <select
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        value={apt.status}
+                        onChange={(e) => updateAppointmentStatus(apt.id, e.target.value as AppointmentStatus)}
+                      >
+                        <option value="Confirmed">Confirmed</option>
+                        <option value="Checked-In">Checked-In</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Cancelled">Cancelled</option>
+                        <option value="No-Show">No-Show</option>
+                      </select>
+                    ) : (
+                      <StatusBadge status={apt.status} />
+                    )}
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <a
+                        href={buildGoogleCalendarUrl(apt, settings.address)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        title="Open in Google Calendar"
+                      >
+                        <Calendar className="h-3 w-3 text-sky-600" />
+                        GCal
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => downloadIcsFile(apt, settings.address)}
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        title="Download .ics invite"
+                      >
+                        .ics
+                      </button>
+                      {canManage && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => triggerReminder(apt.id, apt.reminder24hSent ? '2h' : '24h')}
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300"
+                            title="Send WhatsApp Reminder"
+                          >
+                            <MessageCircle className="h-3 w-3" />
+                            {apt.reminder2hSent ? '2h Sent' : apt.reminder24hSent ? 'Send 2h' : 'Send 24h'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => triggerReminder(apt.id, apt.followUpSent ? 'review' : 'followup')}
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300"
+                            title="Send Follow-Up / Google Review Request"
+                          >
+                            {apt.followUpSent ? <Star className="h-3 w-3" /> : <Send className="h-3 w-3" />}
+                            {apt.reviewRequested ? 'Reviewed' : apt.followUpSent ? 'Review Link' : 'Follow-Up'}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {!visibleAppointments.length && (
+                <tr>
+                  <td colSpan={6} className="px-5 py-12 text-center text-sm text-slate-400">
+                    No appointments match your current filter. Click &quot;New Appointment&quot; to book a slot.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Book Appointment Modal */}
+      <Modal
+        open={bookingModalOpen}
+        onClose={() => setBookingModalOpen(false)}
+        title="Book Appointment Slot"
+        subtitle="Automatically creates a Google Calendar event & appends a row to Google Sheets"
+      >
+        <form onSubmit={handleBook} className="space-y-4">
+          <div>
+            <label className="label">Select Doctor</label>
+            <select
+              className="input"
+              value={doctorId}
+              onChange={(e) => {
+                setDoctorId(e.target.value);
+                const d = doctors.find((item) => item.id === e.target.value);
+                if (d) setTimeSlot(d.timeSlots[0] || '');
+              }}
+            >
+              {doctors.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name} — {d.specialty} ({settings.currency}
+                  {d.fee})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <div>
+              <label className="label">Preferred Date</label>
+              <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
+            </div>
+            <div>
+              <label className="label">Booking Channel</label>
+              <select className="input" value={source} onChange={(e) => setSource(e.target.value as LeadSource)}>
+                <option value="WhatsApp Bot">WhatsApp Bot</option>
+                <option value="Website Form">Website Form</option>
+                <option value="Instagram DM">Instagram DM</option>
+                <option value="Walk-In">Walk-In</option>
+                <option value="Phone">Phone</option>
+              </select>
+            </div>
+          </div>
+
+          {selectedDoc && (
+            <div>
+              <label className="label">Pick Open Time Slot</label>
+              <div className="flex flex-wrap gap-2">
+                {selectedDoc.timeSlots.map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => setTimeSlot(slot)}
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      (timeSlot || selectedDoc.timeSlots[0]) === slot
+                        ? 'border-brand-600 bg-brand-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    {slot}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <div>
+              <label className="label">Patient Name *</label>
+              <input className="input" value={patientName} onChange={(e) => setPatientName(e.target.value)} placeholder="Full name" required />
+            </div>
+            <div>
+              <label className="label">WhatsApp Number *</label>
+              <input className="input" value={patientPhone} onChange={(e) => setPatientPhone(e.target.value)} placeholder="+91 98765 43210" required />
+            </div>
+          </div>
+          <div>
+            <label className="label">Email (for portal reports & calendar invite)</label>
+            <input type="email" className="input" value={patientEmail} onChange={(e) => setPatientEmail(e.target.value)} placeholder="patient@example.com" />
+          </div>
+          <div>
+            <label className="label">Reason for Visit / Symptoms</label>
+            <textarea className="input min-h-[75px]" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Brief note for the doctor..." />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setBookingModalOpen(false)} className="btn-secondary">
+              Cancel
+            </button>
+            <button type="submit" className="btn-primary">
+              Confirm & Sync to Calendar
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+};

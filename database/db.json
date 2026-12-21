@@ -1,0 +1,52 @@
+{
+  "settings": {
+    "clinicName": "Health Care Clinic",
+    "tagline": "A Complete Health Care • Your Health is our priority",
+    "phone": "+91 82698 28203, +91 88715 31901",
+    "email": "contact@healthcareclinic.in",
+    "address": "Health Care Clinic (Jabalpur - M.P.)",
+    "workingHours": "Morning: 9 AM – 2 PM | Evening: 3 PM – 8 PM | Sun: 10 AM – 2 PM",
+    "currency": "₹",
+    "whatsappNumber": "+91 82698 28203",
+    "timezone": "Asia/Kolkata"
+  },
+  "doctors": [
+    {
+      "id": "doc-1",
+      "name": "Dr. A.K. Verma",
+      "specialty": "General Physician",
+      "qualifications": "B.H.M.S. - A.H.M.C. - M.P.M.S.U. (Jabalpur - M.P.)",
+      "fee": 500,
+      "phone": "+91 82698 28203",
+      "status": "Available"
+    },
+    {
+      "id": "doc-2",
+      "name": "Dr. V.K. Verma",
+      "specialty": "Neurotherapist & Physiotherapist",
+      "qualifications": "Neurotherapist (from Canada, North America) • Physiotherapist (Delhi, India)",
+      "fee": 600,
+      "phone": "+91 88715 31901",
+      "status": "Available"
+    },
+    {
+      "id": "doc-3",
+      "name": "Dr. Santosh Verma",
+      "specialty": "Consultant Doctor",
+      "qualifications": "Editable in Doctors / Settings",
+      "fee": 500,
+      "phone": "+91 82698 28203",
+      "status": "Available"
+    }
+  ],
+  "users": [
+    { "id": "usr-admin", "name": "Dr. A.K. Verma", "email": "admin@healthcareclinic.in", "role": "admin" },
+    { "id": "usr-doc", "name": "Dr. V.K. Verma", "email": "doctor@healthcareclinic.in", "role": "doctor" },
+    { "id": "usr-patient", "name": "Guest Patient", "email": "patient@healthcareclinic.in", "role": "patient" },
+    { "id": "usr-staff", "name": "Front Desk Staff", "email": "staff@healthcareclinic.in", "role": "staff" }
+  ],
+  "appointments": [],
+  "leads": [],
+  "reports": [],
+  "feedback": []
+}

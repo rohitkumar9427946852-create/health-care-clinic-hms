@@ -1,0 +1,264 @@
+import React from 'react';
+import {
+  ArrowRight,
+  BellRing,
+  Bot,
+  CalendarCheck2,
+  CalendarPlus,
+  FileText,
+  MessageSquareHeart,
+  Star,
+  Stethoscope,
+  TrendingUp,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import { useHMS } from '../store/HMSContext';
+import { NavSection } from '../types';
+import { formatDateReadable, todayIso } from '../utils';
+import { SectionHeader, StatCard, StatusBadge } from '../shared/UI';
+
+interface DashboardViewProps {
+  onNavigate: (section: NavSection) => void;
+  onQuickBook: (doctorId?: string) => void;
+}
+
+export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuickBook }) => {
+  const { currentUser, doctors, appointments, leads, reports, feedback, automationLogs, automationRules } = useHMS();
+
+  const today = todayIso();
+  const isPatient = currentUser?.role === 'patient';
+  const isDoctor = currentUser?.role === 'doctor';
+
+  const visibleAppointments = isPatient
+    ? appointments.filter((a) => a.patientEmail.toLowerCase() === currentUser.email.toLowerCase())
+    : isDoctor && currentUser.linkedDoctorId
+      ? appointments.filter((a) => a.doctorId === currentUser.linkedDoctorId)
+      : appointments;
+
+  const visibleReports = isPatient
+    ? reports.filter((r) => r.patientEmail.toLowerCase() === currentUser.email.toLowerCase())
+    : reports;
+
+  const todayCount = visibleAppointments.filter((a) => a.date === today && a.status !== 'Cancelled').length;
+  const availableDoctors = doctors.filter((d) => d.status === 'Available').length;
+  const avgRating = feedback.length
+    ? (feedback.reduce((sum, f) => sum + f.rating, 0) / feedback.length).toFixed(1)
+    : '5.0';
+  const activeWorkflows = automationRules.filter((r) => r.enabled).length;
+  const newLeadsCount = leads.filter((l) => l.stage === 'New Lead').length;
+
+  return (
+    <div>
+      <SectionHeader
+        badge={`${currentUser?.role.toUpperCase()} OVERVIEW`}
+        title={`Welcome, ${currentUser?.name || 'User'}`}
+        description={
+          isPatient
+            ? 'View your upcoming appointments, download online lab reports, and share visit feedback.'
+            : isDoctor
+              ? 'Manage your daily appointment queue, online diagnostic reports, and patient feedback.'
+              : 'Monitor doctors, appointments, unified Instagram/Web leads, online reports, and 24/7 WhatsApp automations.'
+        }
+        actions={
+          <>
+            <button type="button" onClick={() => onQuickBook()} className="btn-primary">
+              <CalendarPlus className="h-4 w-4" />
+              Book Appointment
+            </button>
+            <button type="button" onClick={() => onNavigate('automation')} className="btn-secondary">
+              <Bot className="h-4 w-4" />
+              WhatsApp & n8n
+            </button>
+          </>
+        }
+      />
+
+      {/* KPI Grid */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label={isPatient ? 'My Total Appointments' : "Today's Appointments"}
+          value={isPatient ? visibleAppointments.length : todayCount}
+          subtext={`${visibleAppointments.filter((a) => a.calendarSynced).length} synced to Google Calendar`}
+          icon={<CalendarCheck2 className="h-5 w-5" />}
+          accent="sky"
+          onClick={() => onNavigate('appointments')}
+        />
+        <StatCard
+          label="Doctors Available Now"
+          value={`${availableDoctors} / ${doctors.length}`}
+          subtext="General Physician, Neuro & Physio"
+          icon={<Stethoscope className="h-5 w-5" />}
+          accent="teal"
+          onClick={() => onNavigate('doctors')}
+        />
+        <StatCard
+          label={isPatient ? 'My Online Reports' : 'Leads Captured (CRM)'}
+          value={isPatient ? visibleReports.length : leads.length}
+          subtext={
+            isPatient
+              ? `${visibleReports.filter((r) => r.status === 'Needs Attention').length} needing review`
+              : `${newLeadsCount} new from Instagram & Web`
+          }
+          icon={isPatient ? <FileText className="h-5 w-5" /> : <Users className="h-5 w-5" />}
+          accent="indigo"
+          onClick={() => onNavigate(isPatient ? 'reports' : 'crm')}
+        />
+        <StatCard
+          label="Clinic Rating"
+          value={`${avgRating} ★`}
+          subtext={`${feedback.length} reviews • ${activeWorkflows} workflows live`}
+          icon={<Star className="h-5 w-5" />}
+          accent="amber"
+          onClick={() => onNavigate('feedback')}
+        />
+      </div>
+
+      {/* Quick Section Navigator (makes every section unmistakably clear) */}
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          {
+            title: 'Doctors Directory',
+            desc: 'See fees, slots, rooms & live status',
+            section: 'doctors' as NavSection,
+            icon: <Stethoscope className="h-4 w-4 text-teal-600 dark:text-teal-400" />,
+          },
+          {
+            title: 'Online Lab Reports',
+            desc: 'View metrics, upload & download PDF',
+            section: 'reports' as NavSection,
+            icon: <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />,
+          },
+          {
+            title: 'Feedback & Reviews',
+            desc: 'Rate visits & send Google review links',
+            section: 'feedback' as NavSection,
+            icon: <MessageSquareHeart className="h-4 w-4 text-rose-600 dark:text-rose-400" />,
+          },
+          {
+            title: 'Saved Profile Details',
+            desc: 'Update phone, blood group & insurance',
+            section: 'profile' as NavSection,
+            icon: <UserPlus className="h-4 w-4 text-sky-600 dark:text-sky-400" />,
+          },
+        ].map((q) => (
+          <button
+            key={q.title}
+            type="button"
+            onClick={() => onNavigate(q.section)}
+            className="card flex items-center gap-3 p-4 text-left hover:border-brand-300 hover:shadow-card dark:hover:border-brand-700"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800">
+              {q.icon}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{q.title}</p>
+              <p className="truncate text-xs text-slate-500 dark:text-slate-400">{q.desc}</p>
+            </div>
+            <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+          </button>
+        ))}
+      </div>
+
+      {/* Main Split Grid */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        {/* Appointments Queue */}
+        <div className="card p-5 lg:col-span-2">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                {isPatient ? 'Your Appointments' : 'Upcoming Appointments Queue'}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Real-time bookings from WhatsApp Bot, Website Form, Instagram & Walk-Ins
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('appointments')}
+              className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400"
+            >
+              View all →
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  <th className="pb-2.5 font-semibold">Patient</th>
+                  <th className="pb-2.5 font-semibold">Doctor</th>
+                  <th className="pb-2.5 font-semibold">Date & Slot</th>
+                  <th className="pb-2.5 font-semibold">Source</th>
+                  <th className="pb-2.5 font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {visibleAppointments.slice(0, 5).map((apt) => (
+                  <tr key={apt.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <td className="py-3 pr-3">
+                      <p className="font-semibold text-slate-900 dark:text-white">{apt.patientName}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{apt.patientPhone}</p>
+                    </td>
+                    <td className="py-3 pr-3">
+                      <p className="font-medium text-slate-800 dark:text-slate-200">{apt.doctorName}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{apt.specialty}</p>
+                    </td>
+                    <td className="py-3 pr-3">
+                      <p className="font-medium text-slate-800 dark:text-slate-200">{apt.timeSlot}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{formatDateReadable(apt.date)}</p>
+                    </td>
+                    <td className="py-3 pr-3 whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300">
+                      {apt.source}
+                    </td>
+                    <td className="py-3">
+                      <StatusBadge status={apt.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Live Automation Activity */}
+        <div className="card p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <BellRing className="h-4 w-4 text-brand-600 dark:text-brand-400" />
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Automation Pulse</h2>
+            </div>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+              {activeWorkflows} Live
+            </span>
+          </div>
+          <div className="space-y-3">
+            {automationLogs.slice(0, 5).map((log) => (
+              <div
+                key={log.id}
+                className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-xs font-bold text-slate-900 dark:text-white">{log.workflow}</p>
+                  <StatusBadge status={log.status} />
+                </div>
+                <p className="mt-1 text-xs leading-snug text-slate-600 dark:text-slate-300">{log.summary}</p>
+                <p className="mt-1.5 text-[11px] text-slate-400">
+                  {log.channel} • {log.timestamp}
+                </p>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('automation')}
+            className="btn-secondary mt-4 w-full text-xs"
+          >
+            <TrendingUp className="h-3.5 w-3.5" />
+            Open n8n Blueprint & Bot Simulator
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
