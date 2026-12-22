@@ -543,6 +543,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentUser(null);
     localStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(SESSION_KEY);
+    window.history.replaceState({ section: 'dashboard' }, '', '#dashboard');
   }, []);
 
   const updateProfile = useCallback(
