@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { HMSProvider, useHMS } from './store/HMSContext';
 import { NavSection } from './types';
 import { LoginPage } from './pages/Login';
@@ -13,6 +13,17 @@ import { AutomationView, AutoTab } from './pages/Automation';
 import { ProfileSettingsView } from './pages/ProfileSettings';
 import { ToastContainer } from './shared/UI';
 
+const VALID_SECTIONS: NavSection[] = [
+  'dashboard',
+  'doctors',
+  'appointments',
+  'crm',
+  'reports',
+  'feedback',
+  'automation',
+  'profile',
+];
+
 const PortalRouter: React.FC = () => {
   const { currentUser, toasts, dismissToast } = useHMS();
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
@@ -20,22 +31,59 @@ const PortalRouter: React.FC = () => {
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [autoTab, setAutoTab] = useState<AutoTab>('simulator');
 
-  const handleSelectSection = (section: NavSection) => {
-    setActiveSection(section);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  // Anchor browser history at #dashboard when user logs in
+  useEffect(() => {
+    if (!currentUser) return;
+    const rawHash = window.location.hash.replace('#', '') as NavSection;
+    const initial: NavSection = VALID_SECTIONS.includes(rawHash) ? rawHash : 'dashboard';
+    setActiveSection(initial);
+    // Always keep dashboard as base history entry so Back lands on Dashboard last
+    window.history.replaceState({ section: 'dashboard' }, '', '#dashboard');
+    if (initial !== 'dashboard') {
+      window.history.pushState({ section: initial }, '', `#${initial}`);
+    }
+  }, [currentUser?.id]);
 
-  const handleBookDoctor = (doctorId?: string) => {
-    setPreselectDoctorId(doctorId || null);
-    setActiveSection('appointments');
-    setBookingModalOpen(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  // Handle browser & phone Back button — always falls back to Dashboard last
+  useEffect(() => {
+    const onPopState = (ev: PopStateEvent) => {
+      if (!currentUser) return;
+      const next = (ev.state?.section || window.location.hash.replace('#', '')) as NavSection;
+      const resolved: NavSection = VALID_SECTIONS.includes(next) ? next : 'dashboard';
+      setBookingModalOpen(false);
+      setActiveSection(resolved);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [currentUser]);
 
-  const handleOpenAutomationTab = (tab: AutoTab) => {
-    setAutoTab(tab);
-    setActiveSection('automation');
-  };
+  const handleSelectSection = useCallback((section: NavSection) => {
+    setActiveSection((prev) => {
+      if (prev !== section) {
+        window.history.pushState({ section }, '', `#${section}`);
+      }
+      return section;
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleBookDoctor = useCallback(
+    (doctorId?: string) => {
+      setPreselectDoctorId(doctorId || null);
+      handleSelectSection('appointments');
+      setBookingModalOpen(true);
+    },
+    [handleSelectSection]
+  );
+
+  const handleOpenAutomationTab = useCallback(
+    (tab: AutoTab) => {
+      setAutoTab(tab);
+      handleSelectSection('automation');
+    },
+    [handleSelectSection]
+  );
 
   if (!currentUser) {
     return (
@@ -54,7 +102,7 @@ const PortalRouter: React.FC = () => {
       onOpenAutomationTab={handleOpenAutomationTab}
     >
       {activeSection === 'dashboard' && (
-        <DashboardView onNavigate={setActiveSection} onQuickBook={handleBookDoctor} />
+        <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
       )}
       {activeSection === 'doctors' && <DoctorsView onBookDoctor={handleBookDoctor} />}
       {activeSection === 'appointments' && (
@@ -66,7 +114,7 @@ const PortalRouter: React.FC = () => {
       )}
       {activeSection === 'crm' &&
         (currentUser.role === 'patient' ? (
-          <DashboardView onNavigate={setActiveSection} onQuickBook={handleBookDoctor} />
+          <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
         ) : (
           <CRMView />
         ))}
