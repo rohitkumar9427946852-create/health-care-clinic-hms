@@ -130,7 +130,7 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
     setReason('');
     setPaymentMode('');
     setPaymentRef('');
-    setReceiptAppointment(created);
+    if (created) setReceiptAppointment(created);
   };
 
   const handleExportSheetsCsv = () => {

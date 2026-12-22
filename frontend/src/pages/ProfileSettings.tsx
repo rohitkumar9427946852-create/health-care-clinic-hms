@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { Building2, Moon, RotateCcw, Save, ShieldCheck, Sun, UserCheck } from 'lucide-react';
+import { Building2, KeyRound, Moon, RotateCcw, Save, ShieldCheck, Sun, UserCheck } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { getInitials } from '../utils';
 import { SectionHeader } from '../shared/UI';
 
 export const ProfileSettingsView: React.FC = () => {
-  const { currentUser, settings, darkMode, toggleDarkMode, updateProfile, updateSettings, resetDemoData } = useHMS();
+  const { currentUser, settings, darkMode, toggleDarkMode, updateProfile, updateSettings, resetPassword, resetDemoData } = useHMS();
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmPwd, setConfirmPwd] = useState('');
+  const [pwdMsg, setPwdMsg] = useState('');
 
   // Personal saved details
   const [name, setName] = useState(currentUser?.name || '');
@@ -63,6 +66,27 @@ export const ProfileSettingsView: React.FC = () => {
       n8nWebhookUrl,
       upiId: upiId.trim(),
     });
+  };
+
+  const handleResetOwnPassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    if (newPwd.length < 6) {
+      setPwdMsg('Password must be at least 6 characters.');
+      return;
+    }
+    if (newPwd !== confirmPwd) {
+      setPwdMsg('Passwords do not match.');
+      return;
+    }
+    const res = resetPassword(currentUser.email, newPwd);
+    if (res.ok) {
+      setNewPwd('');
+      setConfirmPwd('');
+      setPwdMsg('Password updated successfully!');
+    } else {
+      setPwdMsg(res.error || 'Could not update password.');
+    }
   };
 
   return (
@@ -243,6 +267,38 @@ export const ProfileSettingsView: React.FC = () => {
               </div>
             </div>
           )}
+
+          <div className="card space-y-3 p-5">
+            <div className="flex items-center gap-2 text-slate-900 dark:text-white">
+              <KeyRound className="h-4 w-4 text-brand-600 dark:text-brand-400" />
+              <div>
+                <p className="text-sm font-bold">Forgot / Change Password</p>
+                <p className="text-xs text-slate-500">Reset your login password anytime without signing out.</p>
+              </div>
+            </div>
+            <form onSubmit={handleResetOwnPassword} className="grid gap-2.5 sm:grid-cols-2">
+              <input
+                type="password"
+                className="input"
+                placeholder="New password (min 6)"
+                value={newPwd}
+                onChange={(e) => setNewPwd(e.target.value)}
+                required
+              />
+              <input
+                type="password"
+                className="input"
+                placeholder="Confirm new password"
+                value={confirmPwd}
+                onChange={(e) => setConfirmPwd(e.target.value)}
+                required
+              />
+              <button type="submit" className="btn-primary sm:col-span-2 py-2.5 text-xs">
+                Update Password
+              </button>
+            </form>
+            {pwdMsg && <p className="text-xs font-semibold text-brand-700 dark:text-brand-400">{pwdMsg}</p>}
+          </div>
 
           <div className="card flex flex-wrap items-center justify-between gap-3 p-5">
             <div className="flex items-center gap-3">

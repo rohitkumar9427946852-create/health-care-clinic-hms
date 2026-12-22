@@ -305,9 +305,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/auth/register') {
       const body = await parseBody(req);
       const email = String(body.email || '').trim().toLowerCase();
+      const l10 = last10(body.phone);
       const users = mongoReady ? await models.UserModel.find().lean() : readJsonDb().users || [];
       if (users.some((u) => String(u.email || '').toLowerCase() === email)) {
         return sendJson(res, 409, { ok: false, error: 'An account with this email already exists.' });
+      }
+      if (l10 && users.some((u) => last10(u.phone) === l10)) {
+        return sendJson(res, 409, { ok: false, error: 'An account with this mobile number already exists.' });
       }
       const newUser = {
         ...body,
@@ -437,22 +441,24 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/appointments') {
       const body = await parseBody(req);
-      let computedSerial = Number(body.serialNo) || 0;
-      if (!computedSerial) {
-        if (mongoReady) {
-          const existingCount = await models.AppointmentModel.countDocuments({
+      // Prevent duplicate double-booking for the same doctor, date & slot
+      const existingList = mongoReady
+        ? await models.AppointmentModel.find({
             doctorId: body.doctorId,
             date: body.date,
             status: { $ne: 'Cancelled' },
-          });
-          computedSerial = existingCount + 1;
-        } else {
-          const db = readJsonDb();
-          const existingCount = (db.appointments || []).filter(
+          }).lean()
+        : (readJsonDb().appointments || []).filter(
             (a) => a.doctorId === body.doctorId && a.date === body.date && a.status !== 'Cancelled'
-          ).length;
-          computedSerial = existingCount + 1;
-        }
+          );
+      if (existingList.some((a) => a.timeSlot === body.timeSlot)) {
+        return sendJson(res, 409, {
+          error: 'This time slot is already booked for the selected doctor.',
+        });
+      }
+      let computedSerial = Number(body.serialNo) || 0;
+      if (!computedSerial) {
+        computedSerial = existingList.length + 1;
       }
       const apt = {
         id: body.id || makeId('APT'),
@@ -500,11 +506,39 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && (pathname === '/api/leads' || pathname === '/api/webhooks/lead')) {
       const body = await parseBody(req);
+      const normPhone = normalizePhone(body.phone);
+      const l10 = last10(normPhone);
+
+      // Deduplicate leads by mobile number (update existing instead of creating duplicate row)
+      if (l10) {
+        const allLeads = mongoReady ? await models.LeadModel.find().lean() : readJsonDb().leads || [];
+        const existing = allLeads.find((l) => last10(l.phone) === l10);
+        if (existing) {
+          const updates = {
+            name: body.name || existing.name,
+            source: body.source || existing.source,
+            interest: body.interest || existing.interest,
+            notes: body.notes || existing.notes,
+            lastContactedAt: new Date().toISOString(),
+          };
+          let updated = null;
+          if (mongoReady) {
+            updated = await models.LeadModel.findOneAndUpdate({ id: existing.id }, updates, { new: true }).lean();
+          } else {
+            const db = readJsonDb();
+            db.leads = db.leads.map((l) => (l.id === existing.id ? (updated = { ...l, ...updates }) : l));
+            writeJsonDb(db);
+          }
+          broadcast('data_updated', { resource: 'leads', action: 'update' });
+          return sendJson(res, 200, { saved: true, deduplicated: true, lead: updated });
+        }
+      }
+
       const lead = {
         id: body.id || makeId('LD'),
         ...body,
         name: body.name || 'New Lead',
-        phone: normalizePhone(body.phone),
+        phone: normPhone,
         source: body.source || 'Website Form',
         interest: body.interest || 'General Consultation',
         stage: body.stage || 'New Lead',

@@ -44,7 +44,9 @@ export const ReportsView: React.FC = () => {
         q &&
         !r.title.toLowerCase().includes(q) &&
         !r.patientName.toLowerCase().includes(q) &&
-        !r.doctorName.toLowerCase().includes(q)
+        !r.doctorName.toLowerCase().includes(q) &&
+        !r.id.toLowerCase().includes(q) &&
+        !r.patientPhone.replace(/\D/g, '').includes(q.replace(/\D/g, '') || '__nomatch__')
       ) {
         return false;
       }
@@ -200,7 +202,7 @@ export const ReportsView: React.FC = () => {
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             className="input pl-10"
-            placeholder="Search report title, patient name, or doctor..."
+            placeholder="Search by report ID, mobile, patient or title..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -285,8 +287,11 @@ export const ReportsView: React.FC = () => {
           </div>
         ))}
         {!visibleReports.length && (
-          <div className="card col-span-full p-12 text-center text-sm text-slate-400">
-            No online reports found matching your search.
+          <div className="card col-span-full space-y-1.5 p-12 text-center text-sm text-slate-400">
+            <p className="font-semibold text-slate-600 dark:text-slate-300">No online reports found.</p>
+            <p className="text-xs">
+              Report nahi mil rahi? Apne registered Mobile Number ya Report ID se search karein, ya clinic reception se sampark karein.
+            </p>
           </div>
         )}
       </div>

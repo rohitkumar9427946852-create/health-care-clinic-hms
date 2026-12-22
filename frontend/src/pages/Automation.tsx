@@ -130,6 +130,20 @@ export const AutomationView: React.FC<{ initialTab?: AutoTab }> = ({ initialTab 
         status: 'Confirmed',
         source: 'WhatsApp Bot',
       });
+      if (!booked) {
+        setMessages((prev) => [
+          ...prev,
+          userMsg,
+          {
+            id: `b-${Date.now()}`,
+            sender: 'bot',
+            text: `⚠️ Sorry, ${slot} with ${pickedDoctor.name} is already booked. Please choose another open slot:`,
+            buttons: pickedDoctor.timeSlots.map((s) => ({ label: s, value: `slot:${s}` })),
+            time: nowTime(),
+          },
+        ]);
+        return;
+      }
       const botMsg: ChatMsg = {
         id: `b-${Date.now()}`,
         sender: 'bot',

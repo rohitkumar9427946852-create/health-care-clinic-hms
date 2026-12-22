@@ -131,7 +131,7 @@ interface HMSContextValue {
       | 'reviewRequested'
       | 'createdAt'
     >
-  ) => Appointment;
+  ) => Appointment | null;
   updateAppointmentStatus: (id: string, status: AppointmentStatus) => void;
   triggerReminder: (id: string, kind: '24h' | '2h' | 'followup' | 'review') => void;
   addLead: (lead: Omit<LeadRecord, 'id' | 'sheetRowNumber' | 'createdAt'>) => LeadRecord;
@@ -178,6 +178,15 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [liveDbStatus, setLiveDbStatus] = useState<'mongodb' | 'json' | 'offline'>('offline');
 
+  const dedupeById = <T extends { id: string }>(items: T[]): T[] => {
+    const seen = new Set<string>();
+    return items.filter((item) => {
+      if (!item?.id || seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+  };
+
   // Pull latest state from backend API (MongoDB Atlas) & keep synced in real time via SSE
   const syncFromBackend = useCallback(async () => {
     const data = await hmsApi.bootstrap();
@@ -190,33 +199,37 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...prev,
       doctors:
         Array.isArray(data.doctors) && data.doctors.length
-          ? (data.doctors as Doctor[]).map((d) => ({
-              ...prev.doctors.find((p) => p.id === d.id),
-              ...d,
-            }))
+          ? dedupeById(
+              (data.doctors as Doctor[]).map((d) => ({
+                ...prev.doctors.find((p) => p.id === d.id),
+                ...d,
+              }))
+            )
           : prev.doctors,
       appointments:
         Array.isArray(data.appointments) && data.appointments.length
-          ? (data.appointments as Appointment[])
+          ? dedupeById(data.appointments as Appointment[])
           : prev.appointments,
       leads:
         Array.isArray(data.leads) && data.leads.length
-          ? (data.leads as LeadRecord[])
+          ? dedupeById(data.leads as LeadRecord[])
           : prev.leads,
       reports:
         Array.isArray(data.reports) && data.reports.length
-          ? (data.reports as MedicalReport[])
+          ? dedupeById(data.reports as MedicalReport[])
           : prev.reports,
       feedback:
         Array.isArray(data.feedback) && data.feedback.length
-          ? (data.feedback as FeedbackEntry[])
+          ? dedupeById(data.feedback as FeedbackEntry[])
           : prev.feedback,
       users:
         Array.isArray(data.users) && data.users.length
-          ? (data.users as UserProfile[]).map((u) => ({
-              ...prev.users.find((p) => p.id === u.id),
-              ...u,
-            }))
+          ? dedupeById(
+              (data.users as UserProfile[]).map((u) => ({
+                ...prev.users.find((p) => p.id === u.id),
+                ...u,
+              }))
+            )
           : prev.users,
       settings: data.settings ? { ...prev.settings, ...(data.settings as Partial<ClinicSettings>) } : prev.settings,
     }));
@@ -328,8 +341,19 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const register = useCallback(
     (data: Omit<UserProfile, 'id' | 'createdAt' | 'lastLoginAt' | 'avatarColor'>) => {
       const cleanedEmail = data.email.trim().toLowerCase();
+      const digits = (data.phone || '').replace(/\D/g, '');
+      const l10 = digits.length >= 10 ? digits.slice(-10) : '';
       if (state.users.some((u) => u.email.toLowerCase() === cleanedEmail)) {
-        return { ok: false, error: 'An account with this email already exists. Please sign in.' };
+        return {
+          ok: false,
+          error: 'An account with this email already exists. Please Sign In or use Forgot Password.',
+        };
+      }
+      if (l10 && state.users.some((u) => (u.phone || '').replace(/\D/g, '').endsWith(l10))) {
+        return {
+          ok: false,
+          error: 'An account with this mobile number already exists. Please Sign In or use Forgot Password.',
+        };
       }
       const newUser: UserProfile = {
         ...data,
@@ -424,6 +448,15 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addDoctor = useCallback(
     (doc: Omit<Doctor, 'id' | 'rating' | 'reviewCount' | 'avatarInitials' | 'avatarGradient'>) => {
+      const dup = state.doctors.some(
+        (d) =>
+          d.name.trim().toLowerCase() === doc.name.trim().toLowerCase() &&
+          d.specialty.trim().toLowerCase() === doc.specialty.trim().toLowerCase()
+      );
+      if (dup) {
+        notify('Doctor already exists', `${doc.name} is already listed in Doctors Directory.`, 'warning');
+        return;
+      }
       const parts = doc.name.replace(/^Dr\.\s*/i, '').trim().split(/\s+/);
       const initials = parts.map((p) => p[0]?.toUpperCase() || '').join('').slice(0, 2) || 'DR';
       const newDoc: Doctor = {
@@ -485,10 +518,19 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         | 'reviewRequested'
         | 'createdAt'
       >
-    ): Appointment => {
+    ): Appointment | null => {
       const sameDayDocs = state.appointments.filter(
         (a) => a.doctorId === apt.doctorId && a.date === apt.date && a.status !== 'Cancelled'
       );
+      const slotTaken = sameDayDocs.some((a) => a.timeSlot === apt.timeSlot);
+      if (slotTaken) {
+        notify(
+          'Slot already booked',
+          `${apt.doctorName} (${apt.timeSlot}) is already reserved on ${apt.date}. Please choose another slot.`,
+          'warning'
+        );
+        return null;
+      }
       const maxSerial = sameDayDocs.reduce((m, a, i) => Math.max(m, a.serialNo || i + 1), 0);
       const nextSerial = maxSerial + 1;
 
@@ -625,10 +667,41 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addLead = useCallback(
     (lead: Omit<LeadRecord, 'id' | 'sheetRowNumber' | 'createdAt'>): LeadRecord => {
+      const normPhone = normalizePhoneE164(lead.phone) || lead.phone;
+      const digits = normPhone.replace(/\D/g, '');
+      const l10 = digits.length >= 10 ? digits.slice(-10) : '';
+      const existing = l10
+        ? state.leads.find((l) => (l.phone || '').replace(/\D/g, '').endsWith(l10))
+        : undefined;
+
+      if (existing) {
+        const updatedLead: LeadRecord = {
+          ...existing,
+          name: lead.name || existing.name,
+          source: lead.source,
+          interest: lead.interest || existing.interest,
+          notes: lead.notes || existing.notes,
+          lastContactedAt: todayIso(),
+        };
+        setState((prev) => ({
+          ...prev,
+          leads: prev.leads.map((l) => (l.id === existing.id ? updatedLead : l)),
+        }));
+        void hmsApi.updateLead(existing.id, {
+          name: updatedLead.name,
+          source: updatedLead.source,
+          interest: updatedLead.interest,
+          notes: updatedLead.notes,
+          lastContactedAt: updatedLead.lastContactedAt,
+        });
+        notify('Duplicate prevented', `Updated existing lead for ${updatedLead.name}.`, 'info');
+        return updatedLead;
+      }
+
       const nextRow = Math.max(140, ...state.leads.map((l) => l.sheetRowNumber)) + 1;
       const newLead: LeadRecord = {
         ...lead,
-        phone: normalizePhoneE164(lead.phone) || lead.phone,
+        phone: normPhone,
         id: generateId('LD'),
         sheetRowNumber: nextRow,
         createdAt: todayIso(),
@@ -673,6 +746,17 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addReport = useCallback(
     (report: Omit<MedicalReport, 'id' | 'whatsappNotified'>) => {
+      const dup = state.reports.some(
+        (r) =>
+          r.title.trim().toLowerCase() === report.title.trim().toLowerCase() &&
+          r.patientPhone.replace(/\D/g, '').slice(-10) ===
+            report.patientPhone.replace(/\D/g, '').slice(-10) &&
+          r.date === report.date
+      );
+      if (dup) {
+        notify('Duplicate report prevented', `"${report.title}" already exists for this patient today.`, 'warning');
+        return;
+      }
       const newReport: MedicalReport = {
         ...report,
         id: generateId('RPT'),
@@ -728,6 +812,16 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addFeedback = useCallback(
     (entry: Omit<FeedbackEntry, 'id' | 'createdAt'>) => {
+      const dup = state.feedback.some(
+        (f) =>
+          f.patientEmail.toLowerCase() === entry.patientEmail.toLowerCase() &&
+          f.doctorId === entry.doctorId &&
+          f.comment.trim().toLowerCase() === entry.comment.trim().toLowerCase()
+      );
+      if (dup) {
+        notify('Already submitted', 'Your feedback has already been recorded.', 'info');
+        return;
+      }
       const newEntry: FeedbackEntry = {
         ...entry,
         id: generateId('FB'),
