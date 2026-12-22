@@ -359,7 +359,9 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:14px}th
           <div className="card col-span-full p-10 text-center text-sm text-slate-400">
             {tab === 'followups'
               ? 'No follow-ups due in the next 7 days.'
-              : 'No prescriptions yet. Click "New Prescription (Rx)" to create the first OPD slip.'}
+              : isPatient
+                ? 'No prescriptions have been linked to your Patient ID yet.'
+                : 'No prescriptions yet. Click "New Prescription (Rx)" to create the first OPD slip.'}
           </div>
         )}
       </div>
@@ -533,7 +535,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:14px}th
             <div className="space-y-2">
               {medicines.map((m, idx) => (
                 <div key={idx} className="grid grid-cols-12 items-center gap-1.5">
-                  <input className="input col-span-4 py-1.5 text-xs" placeholder="Medicine name" value={m.name} onChange={(e) => setMedicines((prev) => prev.map((x, i) => i === idx ? { ...x, name: e.target.value } : x))} />
+                  <input className="input col-span-3 py-1.5 text-xs" placeholder="Medicine name" value={m.name} onChange={(e) => setMedicines((prev) => prev.map((x, i) => i === idx ? { ...x, name: e.target.value } : x))} />
                   <input className="input col-span-2 py-1.5 text-xs" placeholder="Dose" value={m.dosage} onChange={(e) => setMedicines((prev) => prev.map((x, i) => i === idx ? { ...x, dosage: e.target.value } : x))} />
                   <select className="input col-span-2 py-1.5 text-xs" value={m.timing} onChange={(e) => setMedicines((prev) => prev.map((x, i) => i === idx ? { ...x, timing: e.target.value } : x))}>
                     <option>1-0-1</option><option>1-1-1</option><option>1-0-0</option><option>0-0-1</option><option>0-1-0</option><option>SOS</option>
@@ -541,7 +543,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:14px}th
                   <select className="input col-span-2 py-1.5 text-xs" value={m.food} onChange={(e) => setMedicines((prev) => prev.map((x, i) => i === idx ? { ...x, food: e.target.value } : x))}>
                     <option>After Food</option><option>Before Food</option><option>Empty Stomach</option>
                   </select>
-                  <input className="input col-span-1 py-1.5 text-[11px]" placeholder="5d" value={m.duration} onChange={(e) => setMedicines((prev) => prev.map((x, i) => i === idx ? { ...x, duration: e.target.value } : x))} />
+                  <input className="input col-span-2 py-1.5 text-xs" placeholder="5 Days" value={m.duration} onChange={(e) => setMedicines((prev) => prev.map((x, i) => i === idx ? { ...x, duration: e.target.value } : x))} />
                   <button type="button" onClick={() => setMedicines((prev) => prev.filter((_, i) => i !== idx))} className="col-span-1 flex justify-center text-slate-400 hover:text-rose-600">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

@@ -140,7 +140,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
           },
           {
             title: 'Online Lab Reports',
-            desc: 'View metrics, upload & download PDF',
+            desc: isPatient ? 'View & download your lab reports' : 'View metrics, create & share reports',
             section: 'reports' as NavSection,
             icon: <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />,
           },
@@ -235,45 +235,100 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
           </div>
         </div>
 
-        {/* Live Automation Activity */}
-        <div className="card p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <BellRing className="h-4 w-4 text-brand-600 dark:text-brand-400" />
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">Automation Pulse</h2>
-            </div>
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-              {activeWorkflows} Live
-            </span>
-          </div>
-          <div className="space-y-3">
-            {automationLogs.slice(0, 5).map((log) => (
-              <div
-                key={log.id}
-                className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40"
+        {/* Right Sidebar Widget: Automation Pulse (Admin/Staff) OR Role Shortcuts (Patient/Doctor) */}
+        {isPatient || isDoctor ? (
+          <div className="card p-5">
+            <h2 className="mb-3 text-base font-bold text-slate-900 dark:text-white">
+              {isPatient ? 'Patient Quick Links' : 'Doctor Quick Actions'}
+            </h2>
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => onNavigate('workspace')}
+                className="flex w-full items-center justify-between rounded-xl border border-slate-200 p-3 text-left text-xs transition hover:border-brand-400 dark:border-slate-800"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-xs font-bold text-slate-900 dark:text-white">{log.workflow}</p>
-                  <StatusBadge status={log.status} />
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-white">
+                    {isPatient ? 'My Care & Helpline' : 'My Duty, Salary & OT'}
+                  </p>
+                  <p className="text-slate-500 dark:text-slate-400">
+                    {isPatient ? 'Doctors, visits & clinic timings' : 'Attendance, payroll & procedures'}
+                  </p>
                 </div>
-                <p className="mt-1 text-xs leading-snug text-slate-600 dark:text-slate-300">{log.summary}</p>
-                <p className="mt-1.5 text-[11px] text-slate-400">
-                  {log.channel} • {log.timestamp}
-                </p>
-              </div>
-            ))}
+                <ArrowRight className="h-4 w-4 text-brand-600" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('prescriptions')}
+                className="flex w-full items-center justify-between rounded-xl border border-slate-200 p-3 text-left text-xs transition hover:border-brand-400 dark:border-slate-800"
+              >
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-white">
+                    {isPatient ? 'My Prescriptions (Rx)' : 'Write Digital Prescription'}
+                  </p>
+                  <p className="text-slate-500 dark:text-slate-400">
+                    {isPatient ? 'Medicines & follow-up dates' : 'Rx slips & 7-day follow-ups'}
+                  </p>
+                </div>
+                <ArrowRight className="h-4 w-4 text-brand-600" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('tokens')}
+                className="flex w-full items-center justify-between rounded-xl border border-slate-200 p-3 text-left text-xs transition hover:border-brand-400 dark:border-slate-800"
+              >
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-white">Live Token Screen</p>
+                  <p className="text-slate-500 dark:text-slate-400">Watch chamber queue live</p>
+                </div>
+                <ArrowRight className="h-4 w-4 text-brand-600" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('reports')}
+                className="flex w-full items-center justify-between rounded-xl border border-slate-200 p-3 text-left text-xs transition hover:border-brand-400 dark:border-slate-800"
+              >
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-white">
+                    {isPatient ? 'My Lab Reports' : 'Lab Reports Panel'}
+                  </p>
+                  <p className="text-slate-500 dark:text-slate-400">
+                    {isPatient ? 'View & print blood reports' : 'Shared clinic pathology reports'}
+                  </p>
+                </div>
+                <ArrowRight className="h-4 w-4 text-brand-600" />
+              </button>
+            </div>
           </div>
-          {isPatient || isDoctor ? (
-            <button
-              type="button"
-              onClick={() => onNavigate('workspace')}
-              className="btn-secondary mt-4 w-full text-xs"
-            >
-              <CalendarCheck2 className="h-3.5 w-3.5" />
-              {isPatient ? 'Open My Care & Helpline' : 'Open Duty, Salary & OT'}
-            </button>
-          ) : (
+        ) : (
+          <div className="card p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <BellRing className="h-4 w-4 text-brand-600 dark:text-brand-400" />
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">Automation Pulse</h2>
+              </div>
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+                {activeWorkflows} Live
+              </span>
+            </div>
+            <div className="space-y-3">
+              {automationLogs.slice(0, 5).map((log) => (
+                <div
+                  key={log.id}
+                  className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-xs font-bold text-slate-900 dark:text-white">{log.workflow}</p>
+                    <StatusBadge status={log.status} />
+                  </div>
+                  <p className="mt-1 text-xs leading-snug text-slate-600 dark:text-slate-300">{log.summary}</p>
+                  <p className="mt-1.5 text-[11px] text-slate-400">
+                    {log.channel} • {log.timestamp}
+                  </p>
+                </div>
+              ))}
+            </div>
             <button
               type="button"
               onClick={() => onNavigate('automation')}
@@ -282,8 +337,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
               <TrendingUp className="h-3.5 w-3.5" />
               Open n8n Blueprint & Bot Simulator
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Interactive Clinic Facilities Gallery */}

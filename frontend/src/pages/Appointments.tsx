@@ -833,13 +833,16 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
             <div>
               <label className="label">Pick Open Time Slot</label>
               <div className="flex flex-wrap gap-2">
-                {selectedDoc.timeSlots.map((slot) => (
+                {(selectedDoc.timeSlots?.length
+                  ? selectedDoc.timeSlots
+                  : ['09:30 AM', '11:00 AM', '12:30 PM', '03:30 PM', '05:00 PM', '06:30 PM']
+                ).map((slot) => (
                   <button
                     key={slot}
                     type="button"
                     onClick={() => setTimeSlot(slot)}
                     className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                      (timeSlot || selectedDoc.timeSlots[0]) === slot
+                      (timeSlot || selectedDoc.timeSlots?.[0] || '09:30 AM') === slot
                         ? 'border-brand-600 bg-brand-600 text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                     }`}

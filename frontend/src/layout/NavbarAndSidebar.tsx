@@ -503,7 +503,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           {/* Standard Underline Horizontal Navigation Bar with Hover Dropdowns */}
           <nav
             aria-label="Section navigation"
-            className="hidden h-11 items-center gap-1 overflow-x-auto border-t border-slate-100 px-4 sm:flex sm:px-6 lg:gap-1 lg:overflow-visible lg:px-8 dark:border-slate-800/80"
+            className="hidden h-11 items-center gap-0.5 overflow-x-auto border-t border-slate-100 px-3 sm:flex sm:px-5 xl:overflow-visible xl:px-8 dark:border-slate-800/80"
           >
             {allItems.map((item, idx) => {
               const active = activeSection === item.id;
@@ -523,7 +523,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       onSelect(item.id);
                       setHoveredNav(null);
                     }}
-                    className={`relative flex h-full items-center gap-0.5 whitespace-nowrap px-2 text-[12px] transition-colors ${
+                    className={`relative flex h-full items-center gap-0.5 whitespace-nowrap px-1.5 text-[11.5px] transition-colors xl:px-2.5 xl:text-[12.5px] ${
                       active
                         ? 'font-semibold text-brand-700 dark:text-brand-300'
                         : 'font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'

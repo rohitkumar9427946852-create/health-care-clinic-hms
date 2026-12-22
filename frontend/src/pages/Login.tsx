@@ -561,8 +561,8 @@ export const LoginPage: React.FC = () => {
                         minLength={10}
                         maxLength={10}
                         pattern="[0-9]{10}"
-                        className="input pl-12 pr-14 tracking-wider"
-                        placeholder="Enter 10-digit mobile number"
+                        className="input pl-12 pr-20 tracking-wider"
+                        placeholder="10-digit mobile"
                         value={phoneLogin}
                         onChange={(e) => setPhoneLogin(sanitizePhone10(e.target.value))}
                         required

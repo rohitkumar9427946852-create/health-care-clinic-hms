@@ -666,7 +666,7 @@ export const ReportsView: React.FC = () => {
           <div className="card col-span-full space-y-1.5 p-12 text-center text-sm text-slate-400">
             <p className="font-semibold text-slate-600 dark:text-slate-300">No lab reports found.</p>
             <p className="text-xs">
-              Patient ID, Report ID, mobile number ya test name se search karein.
+              Search by Patient ID, Report ID, mobile number, symptom, or test name.
             </p>
           </div>
         )}
