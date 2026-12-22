@@ -2,6 +2,7 @@ export type UserRole = 'admin' | 'doctor' | 'patient' | 'staff';
 
 export type NavSection =
   | 'dashboard'
+  | 'workspace'
   | 'doctors'
   | 'appointments'
   | 'crm'
@@ -194,4 +195,50 @@ export interface ClinicSettings {
   n8nWebhookUrl: string;
   upiId?: string;
   timezone: string;
+}
+
+export type AttendanceStatus = 'Present' | 'Half Day' | 'Late' | 'Leave' | 'On Call';
+
+export interface AttendanceRecord {
+  id: string;
+  userId: string;
+  userName: string;
+  role: 'doctor' | 'staff';
+  date: string; // YYYY-MM-DD
+  shift: string;
+  checkIn?: string; // e.g., "09:02 AM"
+  checkOut?: string; // e.g., "08:05 PM"
+  hoursWorked?: number;
+  status: AttendanceStatus;
+  notes?: string;
+}
+
+export type OTStatus = 'Scheduled' | 'In Progress' | 'Completed' | 'Postponed';
+
+export interface OTScheduleItem {
+  id: string;
+  patientName: string;
+  patientPhone: string;
+  doctorId: string;
+  doctorName: string;
+  procedure: string;
+  room: string;
+  date: string; // YYYY-MM-DD
+  time: string;
+  duration: string;
+  status: OTStatus;
+  notes?: string;
+}
+
+export interface SalaryRecord {
+  userId: string;
+  name: string;
+  role: 'doctor' | 'staff';
+  title: string;
+  baseSalary: number;
+  consultationSharePct: number; // e.g. 20% for doctors, 0% for staff
+  bonus: number;
+  deductions: number;
+  paymentStatus: 'Pending' | 'Paid';
+  lastPaidDate?: string;
 }

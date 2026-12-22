@@ -4,6 +4,7 @@ import { NavSection } from './types';
 import { LoginPage } from './pages/Login';
 import { AppShell } from './layout/NavbarAndSidebar';
 import { DashboardView } from './pages/Dashboard';
+import { RoleWorkspace } from './pages/RoleWorkspace';
 import { DoctorsView } from './pages/Doctors';
 import { AppointmentsView } from './pages/Appointments';
 import { CRMView } from './pages/LeadsCRM';
@@ -15,6 +16,7 @@ import { ToastContainer } from './shared/UI';
 
 const VALID_SECTIONS: NavSection[] = [
   'dashboard',
+  'workspace',
   'doctors',
   'appointments',
   'crm',
@@ -103,6 +105,9 @@ const PortalRouter: React.FC = () => {
     >
       {activeSection === 'dashboard' && (
         <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
+      )}
+      {activeSection === 'workspace' && (
+        <RoleWorkspace onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
       )}
       {activeSection === 'doctors' && <DoctorsView onBookDoctor={handleBookDoctor} />}
       {activeSection === 'appointments' && (

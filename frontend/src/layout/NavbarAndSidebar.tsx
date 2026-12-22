@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -47,6 +48,7 @@ const NAV_GROUPS: NavGroup[] = [
     group: 'Overview',
     items: [
       { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dashboard', icon: <LayoutDashboard className="h-[18px] w-[18px]" /> },
+      { id: 'workspace', label: 'My Workspace', shortLabel: 'Workspace', icon: <ClipboardList className="h-[18px] w-[18px]" /> },
       { id: 'doctors', label: 'Doctors Directory', shortLabel: 'Doctors', icon: <Stethoscope className="h-[18px] w-[18px]" /> },
       { id: 'appointments', label: 'Appointments', shortLabel: 'Appointments', icon: <CalendarCheck2 className="h-[18px] w-[18px]" /> },
     ],
@@ -86,9 +88,24 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [hoveredNav, setHoveredNav] = useState<NavSection | null>(null);
 
+  const roleWorkspaceLabel =
+    currentUser?.role === 'patient'
+      ? { label: 'My Care & Doctors', shortLabel: 'My Care', mobileLabel: 'My Care' }
+      : currentUser?.role === 'doctor'
+        ? { label: 'My Duty, Salary & OT', shortLabel: 'Duty & OT', mobileLabel: 'Duty & OT' }
+        : currentUser?.role === 'staff'
+          ? { label: 'Attendance & Desk', shortLabel: 'Attendance', mobileLabel: 'Duty' }
+          : { label: 'Staff, Salary & OT', shortLabel: 'Staff & OT', mobileLabel: 'Staff' };
+
   const visibleGroups = NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((item) => !item.roles || (currentUser && item.roles.includes(currentUser.role))),
+    items: g.items
+      .filter((item) => !item.roles || (currentUser && item.roles.includes(currentUser.role)))
+      .map((item) =>
+        item.id === 'workspace'
+          ? { ...item, label: roleWorkspaceLabel.label, shortLabel: roleWorkspaceLabel.shortLabel }
+          : item
+      ),
   })).filter((g) => g.items.length > 0);
 
   const allItems = visibleGroups.flatMap((g) => g.items);
@@ -96,6 +113,33 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const getDropdownItems = (id: NavSection): { label: string; sub?: string; onClick: () => void }[] => {
     switch (id) {
+      case 'workspace':
+        if (currentUser?.role === 'patient') {
+          return [
+            { label: 'My Appointments', sub: 'Token & receipt status', onClick: () => onSelect('workspace') },
+            { label: 'Doctors Panel', sub: 'View & book doctors', onClick: () => onSelect('doctors') },
+            { label: 'Online Reports', sub: 'View & download', onClick: () => onSelect('reports') },
+          ];
+        }
+        if (currentUser?.role === 'doctor') {
+          return [
+            { label: 'Assigned Patients', sub: 'Queue & statuses', onClick: () => onSelect('workspace') },
+            { label: 'OT & Procedures', sub: 'Scheduled cases', onClick: () => onSelect('workspace') },
+            { label: 'Salary & Attendance', sub: 'Payslip & check-in', onClick: () => onSelect('workspace') },
+          ];
+        }
+        if (currentUser?.role === 'staff') {
+          return [
+            { label: 'Check-In & Timings', sub: 'Daily attendance log', onClick: () => onSelect('workspace') },
+            { label: 'Assigned Patients', sub: 'Front desk queue', onClick: () => onSelect('workspace') },
+          ];
+        }
+        return [
+          { label: 'Payment Verification', sub: 'Cash & Online UPI', onClick: () => onSelect('workspace') },
+          { label: 'Staff Attendance', sub: 'Doctors & front desk', onClick: () => onSelect('workspace') },
+          { label: 'Salary & Payroll', sub: 'Edit & payslips', onClick: () => onSelect('workspace') },
+          { label: 'OT / Procedure Board', sub: 'Schedule & rooms', onClick: () => onSelect('workspace') },
+        ];
       case 'dashboard':
         return [
           { label: 'Overview & KPIs', sub: 'Live clinic snapshot', onClick: () => onSelect('dashboard') },
@@ -386,7 +430,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       onSelect(item.id);
                       setHoveredNav(null);
                     }}
-                    className={`relative flex h-full items-center gap-1.5 whitespace-nowrap px-3 text-[13px] transition-colors ${
+                    className={`relative flex h-full items-center gap-1 whitespace-nowrap px-2.5 text-[12.5px] transition-colors ${
                       active
                         ? 'font-semibold text-brand-700 dark:text-brand-300'
                         : 'font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -467,9 +511,9 @@ export const AppShell: React.FC<AppShellProps> = ({
             {(
               [
                 { id: 'dashboard' as NavSection, label: 'Home', icon: <LayoutDashboard className="h-5 w-5" /> },
+                { id: 'workspace' as NavSection, label: roleWorkspaceLabel.mobileLabel, icon: <ClipboardList className="h-5 w-5" /> },
                 { id: 'doctors' as NavSection, label: 'Doctors', icon: <Stethoscope className="h-5 w-5" /> },
                 { id: 'appointments' as NavSection, label: 'Visits', icon: <CalendarCheck2 className="h-5 w-5" /> },
-                { id: 'reports' as NavSection, label: 'Reports', icon: <FileText className="h-5 w-5" /> },
               ] as const
             ).map((tab) => {
               const active = activeSection === tab.id;

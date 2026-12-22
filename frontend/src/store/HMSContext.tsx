@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import {
   Appointment,
   AppointmentStatus,
+  AttendanceRecord,
   AutomationLog,
   AutomationRule,
   ClinicSettings,
@@ -11,18 +12,24 @@ import {
   LeadRecord,
   LeadStage,
   MedicalReport,
+  OTScheduleItem,
+  OTStatus,
+  SalaryRecord,
   UserProfile,
   UserRole,
 } from '../types';
 import {
   INITIAL_APPOINTMENTS,
+  INITIAL_ATTENDANCE,
   INITIAL_AUTOMATION_LOGS,
   INITIAL_AUTOMATION_RULES,
   INITIAL_CLINIC_SETTINGS,
   INITIAL_DOCTORS,
   INITIAL_FEEDBACK,
   INITIAL_LEADS,
+  INITIAL_OT_SCHEDULE,
   INITIAL_REPORTS,
+  INITIAL_SALARIES,
   INITIAL_USERS,
 } from '../data/clinicData';
 import { generateId, normalizePhoneE164, todayIso } from '../utils';
@@ -44,6 +51,9 @@ interface PersistedState {
   feedback: FeedbackEntry[];
   automationRules: AutomationRule[];
   automationLogs: AutomationLog[];
+  attendance: AttendanceRecord[];
+  otSchedule: OTScheduleItem[];
+  salaries: SalaryRecord[];
   settings: ClinicSettings;
   darkMode: boolean;
 }
@@ -66,6 +76,9 @@ const defaultPersistedState = (): PersistedState => ({
   feedback: INITIAL_FEEDBACK,
   automationRules: INITIAL_AUTOMATION_RULES,
   automationLogs: INITIAL_AUTOMATION_LOGS,
+  attendance: INITIAL_ATTENDANCE,
+  otSchedule: INITIAL_OT_SCHEDULE,
+  salaries: INITIAL_SALARIES,
   settings: INITIAL_CLINIC_SETTINGS,
   darkMode: true,
 });
@@ -83,7 +96,14 @@ function loadState(): PersistedState {
       Array.isArray(parsed.users) &&
       parsed.users.some((u) => u.email?.toLowerCase() === 'admin@healthcareclinic.in');
     if (!hasCurrentAdmin) return defaultPersistedState();
-    return { ...defaultPersistedState(), ...parsed };
+    const defaults = defaultPersistedState();
+    return {
+      ...defaults,
+      ...parsed,
+      attendance: Array.isArray(parsed.attendance) && parsed.attendance.length ? parsed.attendance : defaults.attendance,
+      otSchedule: Array.isArray(parsed.otSchedule) && parsed.otSchedule.length ? parsed.otSchedule : defaults.otSchedule,
+      salaries: Array.isArray(parsed.salaries) && parsed.salaries.length ? parsed.salaries : defaults.salaries,
+    };
   } catch {
     return defaultPersistedState();
   }
@@ -99,6 +119,9 @@ interface HMSContextValue {
   feedback: FeedbackEntry[];
   automationRules: AutomationRule[];
   automationLogs: AutomationLog[];
+  attendance: AttendanceRecord[];
+  otSchedule: OTScheduleItem[];
+  salaries: SalaryRecord[];
   settings: ClinicSettings;
   darkMode: boolean;
   liveDbStatus: 'mongodb' | 'json' | 'offline';
@@ -142,6 +165,11 @@ interface HMSContextValue {
   toggleAutomationRule: (id: string) => void;
   addAutomationLog: (log: Omit<AutomationLog, 'id' | 'timestamp'>) => void;
   updateSettings: (updates: Partial<ClinicSettings>) => void;
+  punchAttendance: (kind: 'in' | 'out') => void;
+  addOTItem: (item: Omit<OTScheduleItem, 'id'>) => void;
+  updateOTStatus: (id: string, status: OTStatus) => void;
+  updateSalary: (userId: string, updates: Partial<SalaryRecord>) => void;
+  markAppointmentPaid: (aptId: string) => void;
   resetDemoData: () => void;
 }
 
@@ -878,6 +906,106 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [notify]
   );
 
+  const punchAttendance = useCallback(
+    (kind: 'in' | 'out') => {
+      if (!currentUser || currentUser.role === 'patient') return;
+      const today = todayIso();
+      const nowTime = new Date().toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+      setState((prev) => {
+        const list = prev.attendance || [];
+        const existing = list.find((a) => a.userId === currentUser.id && a.date === today);
+        if (existing) {
+          return {
+            ...prev,
+            attendance: list.map((a) =>
+              a.id === existing.id
+                ? {
+                    ...a,
+                    checkIn: kind === 'in' ? existing.checkIn || nowTime : existing.checkIn,
+                    checkOut: kind === 'out' ? nowTime : existing.checkOut,
+                    status: 'Present',
+                    hoursWorked:
+                      kind === 'out'
+                        ? Math.max(1, Number(((existing.hoursWorked || 6) + 1.5).toFixed(1)))
+                        : existing.hoursWorked || 1,
+                  }
+                : a
+            ),
+          };
+        }
+        const entry: AttendanceRecord = {
+          id: generateId('ATT'),
+          userId: currentUser.id,
+          userName: currentUser.name,
+          role: currentUser.role === 'staff' ? 'staff' : 'doctor',
+          date: today,
+          shift: 'Morning 9 AM–2 PM | Evening 3 PM–8 PM',
+          checkIn: kind === 'in' ? nowTime : undefined,
+          checkOut: kind === 'out' ? nowTime : undefined,
+          hoursWorked: kind === 'in' ? 0.1 : 0,
+          status: 'Present',
+          notes: 'Punched via portal',
+        };
+        return { ...prev, attendance: [entry, ...list] };
+      });
+      notify(
+        kind === 'in' ? 'Checked In!' : 'Checked Out!',
+        `Attendance logged for ${currentUser.name} at ${nowTime}.`,
+        'success'
+      );
+    },
+    [currentUser, notify]
+  );
+
+  const addOTItem = useCallback(
+    (item: Omit<OTScheduleItem, 'id'>) => {
+      const entry: OTScheduleItem = { ...item, id: generateId('OT') };
+      setState((prev) => ({ ...prev, otSchedule: [entry, ...(prev.otSchedule || [])] }));
+      notify('OT / Procedure scheduled', `${entry.procedure} assigned to ${entry.doctorName}.`, 'success');
+    },
+    [notify]
+  );
+
+  const updateOTStatus = useCallback(
+    (id: string, status: OTStatus) => {
+      setState((prev) => ({
+        ...prev,
+        otSchedule: (prev.otSchedule || []).map((o) => (o.id === id ? { ...o, status } : o)),
+      }));
+      notify('OT status updated', `Marked as ${status}.`, 'info');
+    },
+    [notify]
+  );
+
+  const updateSalary = useCallback(
+    (userId: string, updates: Partial<SalaryRecord>) => {
+      setState((prev) => ({
+        ...prev,
+        salaries: (prev.salaries || []).map((s) => (s.userId === userId ? { ...s, ...updates } : s)),
+      }));
+      notify('Payroll updated', 'Salary record saved successfully.', 'success');
+    },
+    [notify]
+  );
+
+  const markAppointmentPaid = useCallback(
+    (aptId: string) => {
+      setState((prev) => ({
+        ...prev,
+        appointments: prev.appointments.map((a) =>
+          a.id === aptId ? { ...a, paymentStatus: 'Paid' } : a
+        ),
+      }));
+      void hmsApi.updateAppointment(aptId, { paymentStatus: 'Paid' });
+      notify('Payment verified', `${aptId} marked as Paid.`, 'success');
+    },
+    [notify]
+  );
+
   const resetDemoData = useCallback(() => {
     const fresh = defaultPersistedState();
     setState(fresh);
@@ -901,6 +1029,9 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         feedback: state.feedback,
         automationRules: state.automationRules,
         automationLogs: state.automationLogs,
+        attendance: state.attendance || INITIAL_ATTENDANCE,
+        otSchedule: state.otSchedule || INITIAL_OT_SCHEDULE,
+        salaries: state.salaries || INITIAL_SALARIES,
         settings: state.settings,
         darkMode: state.darkMode,
         liveDbStatus,
@@ -928,6 +1059,11 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleAutomationRule,
         addAutomationLog,
         updateSettings,
+        punchAttendance,
+        addOTItem,
+        updateOTStatus,
+        updateSalary,
+        markAppointmentPaid,
         resetDemoData,
       }}
     >
