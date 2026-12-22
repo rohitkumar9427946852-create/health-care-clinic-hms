@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://health-care-clinic-3dnx.onrender.com/sitemap.xml
