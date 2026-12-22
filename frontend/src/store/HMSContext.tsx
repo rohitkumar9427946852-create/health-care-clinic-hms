@@ -156,6 +156,7 @@ interface HMSContextValue {
     >
   ) => Appointment | null;
   updateAppointmentStatus: (id: string, status: AppointmentStatus) => void;
+  forwardAppointment: (aptId: string, targetDoctorId: string, forwardNote?: string) => void;
   triggerReminder: (id: string, kind: '24h' | '2h' | 'followup' | 'review') => void;
   addLead: (lead: Omit<LeadRecord, 'id' | 'sheetRowNumber' | 'createdAt'>) => LeadRecord;
   updateLeadStage: (id: string, stage: LeadStage) => void;
@@ -639,6 +640,65 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [notify]
   );
 
+  const forwardAppointment = useCallback(
+    (aptId: string, targetDoctorId: string, forwardNote?: string) => {
+      const targetDoc = state.doctors.find((d) => d.id === targetDoctorId);
+      const apt = state.appointments.find((a) => a.id === aptId);
+      if (!targetDoc || !apt) return;
+      if (apt.doctorId === targetDoctorId) {
+        notify('Already assigned', `Patient is already assigned to ${targetDoc.name}.`, 'info');
+        return;
+      }
+      const sameDayTarget = state.appointments.filter(
+        (a) => a.doctorId === targetDoc.id && a.date === apt.date && a.status !== 'Cancelled'
+      );
+      const nextSerial = sameDayTarget.reduce((m, a, i) => Math.max(m, a.serialNo || i + 1), 0) + 1;
+      const cleanNote = forwardNote?.trim();
+      const combinedNote = [
+        apt.notes || '',
+        `Forwarded from ${apt.doctorName} → ${targetDoc.name}${cleanNote ? `: ${cleanNote}` : ''}`,
+      ]
+        .filter(Boolean)
+        .join(' | ');
+
+      const updates: Partial<Appointment> = {
+        doctorId: targetDoc.id,
+        doctorName: targetDoc.name,
+        specialty: targetDoc.specialty,
+        serialNo: nextSerial,
+        consultationFee: targetDoc.fee,
+        forwardedFromDoctorId: apt.doctorId,
+        forwardedFromDoctorName: apt.doctorName,
+        forwardedNote: cleanNote || undefined,
+        notes: combinedNote,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        appointments: prev.appointments.map((a) => (a.id === aptId ? { ...a, ...updates } : a)),
+        automationLogs: [
+          {
+            id: generateId('log'),
+            timestamp: 'Just now',
+            workflow: 'Doctor Referral / Forward',
+            channel: 'WhatsApp',
+            recipient: `${apt.patientName} (${apt.patientPhone})`,
+            summary: `Transferred from ${apt.doctorName} to ${targetDoc.name} (New Token #${String(nextSerial).padStart(2, '0')}).`,
+            status: 'Synced',
+          },
+          ...prev.automationLogs,
+        ],
+      }));
+      void hmsApi.updateAppointment(aptId, updates);
+      notify(
+        `Forwarded to ${targetDoc.name}`,
+        `${apt.patientName} moved • New Token #${String(nextSerial).padStart(2, '0')}`,
+        'success'
+      );
+    },
+    [state.appointments, state.doctors, notify]
+  );
+
   const triggerReminder = useCallback(
     (id: string, kind: '24h' | '2h' | 'followup' | 'review') => {
       const target = state.appointments.find((a) => a.id === id);
@@ -1050,6 +1110,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateDoctorStatus,
         addAppointment,
         updateAppointmentStatus,
+        forwardAppointment,
         triggerReminder,
         addLead,
         updateLeadStage,

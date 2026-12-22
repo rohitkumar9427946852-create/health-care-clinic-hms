@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Building2, KeyRound, Moon, RotateCcw, Save, ShieldCheck, Sun, UserCheck } from 'lucide-react';
+import { Building2, Eye, EyeOff, KeyRound, Moon, RotateCcw, Save, ShieldCheck, Sun, UserCheck } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
-import { getInitials } from '../utils';
+import { getInitials, getUserUniqueId, isValidPhone10, sanitizePhone10 } from '../utils';
 import { SectionHeader } from '../shared/UI';
 
 export const ProfileSettingsView: React.FC = () => {
@@ -9,10 +9,13 @@ export const ProfileSettingsView: React.FC = () => {
   const [newPwd, setNewPwd] = useState('');
   const [confirmPwd, setConfirmPwd] = useState('');
   const [pwdMsg, setPwdMsg] = useState('');
+  const [showSensitiveProfile, setShowSensitiveProfile] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
 
   // Personal saved details
   const [name, setName] = useState(currentUser?.name || '');
-  const [phone, setPhone] = useState(currentUser?.phone || '');
+  const [phone, setPhone] = useState(sanitizePhone10(currentUser?.phone || ''));
   const [dob, setDob] = useState(currentUser?.dateOfBirth || '');
   const [gender, setGender] = useState(currentUser?.gender || 'Prefer not to say');
   const [bloodGroup, setBloodGroup] = useState(currentUser?.bloodGroup || '');
@@ -38,9 +41,13 @@ export const ProfileSettingsView: React.FC = () => {
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isValidPhone10(phone)) {
+      setPwdMsg('Mobile number must be exactly 10 digits.');
+      return;
+    }
     updateProfile({
       name: name.trim(),
-      phone: phone.trim(),
+      phone: `+91 ${phone.slice(0, 5)} ${phone.slice(5)}`,
       dateOfBirth: dob || undefined,
       gender: gender as typeof currentUser extends { gender?: infer G } ? G : never,
       bloodGroup: bloodGroup || undefined,
@@ -110,13 +117,27 @@ export const ProfileSettingsView: React.FC = () => {
             <div className={`flex h-12 w-12 items-center justify-center rounded-2xl text-base font-bold text-white ${currentUser?.avatarColor || 'bg-brand-600'}`}>
               {getInitials(currentUser?.name)}
             </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">Personal Profile</h2>
+            <div className="flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">Personal Profile</h2>
+                <span className="rounded-md bg-brand-50 px-2 py-0.5 font-mono text-[11px] font-bold text-brand-700 ring-1 ring-brand-200 dark:bg-brand-900/40 dark:text-brand-300 dark:ring-brand-800">
+                  ID: {getUserUniqueId(currentUser)}
+                </span>
+              </div>
               <p className="text-xs text-slate-500">
                 {currentUser?.email} • Role:{' '}
                 <strong className="uppercase text-brand-700 dark:text-brand-400">{currentUser?.role}</strong>
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowSensitiveProfile((v) => !v)}
+              className="btn-secondary shrink-0 px-2.5 py-1.5 text-[11px]"
+              title={showSensitiveProfile ? 'Hide sensitive details' : 'Show sensitive details'}
+            >
+              {showSensitiveProfile ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              {showSensitiveProfile ? 'Hide' : 'Show'}
+            </button>
           </div>
 
           <div className="grid gap-3.5 sm:grid-cols-2">
@@ -125,8 +146,17 @@ export const ProfileSettingsView: React.FC = () => {
               <input className="input" value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
             <div>
-              <label className="label">WhatsApp Phone</label>
-              <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+              <label className="label">WhatsApp Phone ({phone.length}/10)</label>
+              <input
+                type={showSensitiveProfile ? 'tel' : 'password'}
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[0-9]{10}"
+                className="input tracking-wider"
+                value={phone}
+                onChange={(e) => setPhone(sanitizePhone10(e.target.value))}
+                required
+              />
             </div>
             <div>
               <label className="label">Date of Birth</label>
@@ -149,11 +179,23 @@ export const ProfileSettingsView: React.FC = () => {
                 </div>
                 <div>
                   <label className="label">Insurance ID</label>
-                  <input className="input" value={insuranceId} onChange={(e) => setInsuranceId(e.target.value)} placeholder="Policy number" />
+                  <input
+                    type={showSensitiveProfile ? 'text' : 'password'}
+                    className="input"
+                    value={insuranceId}
+                    onChange={(e) => setInsuranceId(e.target.value)}
+                    placeholder="Policy number"
+                  />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="label">Emergency Contact</label>
-                  <input className="input" value={emergencyContact} onChange={(e) => setEmergencyContact(e.target.value)} placeholder="Name & phone" />
+                  <input
+                    type={showSensitiveProfile ? 'text' : 'password'}
+                    className="input"
+                    value={emergencyContact}
+                    onChange={(e) => setEmergencyContact(e.target.value)}
+                    placeholder="Name & phone"
+                  />
                 </div>
               </>
             ) : (
@@ -232,15 +274,16 @@ export const ProfileSettingsView: React.FC = () => {
                 <label className="label">Google Review URL</label>
                 <input className="input font-mono text-xs" value={googleReviewUrl} onChange={(e) => setGoogleReviewUrl(e.target.value)} />
               </div>
-              <div>
-                <label className="label">Clinic UPI ID (for Online Payment)</label>
-                <input
-                  className="input font-mono text-xs"
-                  placeholder="Enter your clinic UPI ID (e.g. yourname@okicici)"
-                  value={upiId}
-                  onChange={(e) => setUpiId(e.target.value)}
-                />
-              </div>
+                <div>
+                  <label className="label">Clinic UPI ID (for Online Payment)</label>
+                  <input
+                    type={showSensitiveProfile ? 'text' : 'password'}
+                    className="input font-mono text-xs"
+                    placeholder="Enter your clinic UPI ID (e.g. yourname@okicici)"
+                    value={upiId}
+                    onChange={(e) => setUpiId(e.target.value)}
+                  />
+                </div>
               <div>
                 <label className="label">n8n Production Webhook URL</label>
                 <input className="input font-mono text-xs" value={n8nWebhookUrl} onChange={(e) => setN8nWebhookUrl(e.target.value)} />
@@ -277,22 +320,42 @@ export const ProfileSettingsView: React.FC = () => {
               </div>
             </div>
             <form onSubmit={handleResetOwnPassword} className="grid gap-2.5 sm:grid-cols-2">
-              <input
-                type="password"
-                className="input"
-                placeholder="New password (min 6)"
-                value={newPwd}
-                onChange={(e) => setNewPwd(e.target.value)}
-                required
-              />
-              <input
-                type="password"
-                className="input"
-                placeholder="Confirm new password"
-                value={confirmPwd}
-                onChange={(e) => setConfirmPwd(e.target.value)}
-                required
-              />
+              <div className="relative">
+                <input
+                  type={showNewPwd ? 'text' : 'password'}
+                  className="input pr-10"
+                  placeholder="New password (min 6)"
+                  value={newPwd}
+                  onChange={(e) => setNewPwd(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPwd((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  aria-label={showNewPwd ? 'Hide password' : 'Show password'}
+                >
+                  {showNewPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  type={showConfirmPwd ? 'text' : 'password'}
+                  className="input pr-10"
+                  placeholder="Confirm new password"
+                  value={confirmPwd}
+                  onChange={(e) => setConfirmPwd(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPwd((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  aria-label={showConfirmPwd ? 'Hide password' : 'Show password'}
+                >
+                  {showConfirmPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               <button type="submit" className="btn-primary sm:col-span-2 py-2.5 text-xs">
                 Update Password
               </button>

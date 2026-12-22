@@ -11,8 +11,8 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { LeadSource, LeadStage } from '../types';
-import { exportToCsv, formatDateReadable, formatSourceLabel } from '../utils';
-import { Modal, SectionHeader } from '../shared/UI';
+import { exportToCsv, formatDateReadable, formatSourceLabel, isValidPhone10, maskPhone, sanitizePhone10 } from '../utils';
+import { Modal, SectionHeader, SensitiveText } from '../shared/UI';
 
 export const CRMView: React.FC = () => {
   const { leads, settings, addLead, updateLeadStage } = useHMS();
@@ -49,7 +49,7 @@ export const CRMView: React.FC = () => {
 
   const handleCapture = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !phone.trim()) return;
+    if (!name.trim() || !isValidPhone10(phone)) return;
     addLead({
       name: name.trim(),
       phone: phone.trim(),
@@ -202,7 +202,9 @@ export const CRMView: React.FC = () => {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{lead.name}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{lead.phone}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <SensitiveText value={lead.phone} maskedValue={maskPhone(lead.phone)} />
+                </p>
               </div>
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                 {sourceIcon(lead.source)}
@@ -262,7 +264,9 @@ export const CRMView: React.FC = () => {
                   <td className="px-4 py-3.5 font-mono text-xs text-slate-400">#{lead.sheetRowNumber}</td>
                   <td className="px-4 py-3.5">
                     <p className="font-bold text-slate-900 dark:text-white">{lead.name}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{lead.phone}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <SensitiveText value={lead.phone} maskedValue={maskPhone(lead.phone)} />
+                    </p>
                   </td>
                   <td className="px-4 py-3.5 whitespace-nowrap">
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
@@ -314,8 +318,18 @@ export const CRMView: React.FC = () => {
               <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Patient Name" required />
             </div>
             <div>
-              <label className="label">Phone (auto-normalized E.164) *</label>
-              <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="9876543210" required />
+              <label className="label">Phone * ({phone.length}/10)</label>
+              <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[0-9]{10}"
+                className="input tracking-wider"
+                value={phone}
+                onChange={(e) => setPhone(sanitizePhone10(e.target.value))}
+                placeholder="10-digit number"
+                required
+              />
             </div>
             <div>
               <label className="label">Email</label>

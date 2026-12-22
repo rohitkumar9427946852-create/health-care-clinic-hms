@@ -6,7 +6,10 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  Eye,
+  EyeOff,
   FileText,
+  Forward,
   LogIn,
   LogOut,
   MessageSquareHeart,
@@ -27,8 +30,17 @@ import {
   OTStatus,
   SalaryRecord,
 } from '../types';
-import { Modal, SectionHeader, StatCard, StatusBadge } from '../shared/UI';
-import { exportToCsv, formatDateReadable, todayIso } from '../utils';
+import { Modal, SectionHeader, SensitiveText, StatCard, StatusBadge } from '../shared/UI';
+import {
+  exportToCsv,
+  formatDateReadable,
+  getDoctorUniqueId,
+  getUserUniqueId,
+  maskPhone,
+  maskText,
+  sanitizePhone10,
+  todayIso,
+} from '../utils';
 
 interface RoleWorkspaceProps {
   onNavigate: (section: NavSection) => void;
@@ -145,6 +157,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
     updateOTStatus,
     updateSalary,
     updateAppointmentStatus,
+    forwardAppointment,
     updateDoctorStatus,
     markAppointmentPaid,
   } = useHMS();
@@ -154,6 +167,10 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
   const [attFilter, setAttFilter] = useState<'all' | 'doctor' | 'staff'>('all');
   const [otFilterDoc, setOtFilterDoc] = useState<string>('all');
   const [showAllDoctorOT, setShowAllDoctorOT] = useState(false);
+  const [showSalaryNumbers, setShowSalaryNumbers] = useState(false);
+  const [forwardingApt, setForwardingApt] = useState<Appointment | null>(null);
+  const [forwardDoctorId, setForwardDoctorId] = useState('');
+  const [forwardNote, setForwardNote] = useState('');
 
   // Add OT Modal state
   const [otModalOpen, setOtModalOpen] = useState(false);
@@ -292,6 +309,72 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
     return undefined;
   };
 
+  const openForwardModal = (apt: Appointment) => {
+    const altDoc = doctors.find((d) => d.id !== apt.doctorId);
+    setForwardingApt(apt);
+    setForwardDoctorId(altDoc?.id || '');
+    setForwardNote('');
+  };
+
+  const handleConfirmForward = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forwardingApt || !forwardDoctorId) return;
+    forwardAppointment(forwardingApt.id, forwardDoctorId, forwardNote);
+    setForwardingApt(null);
+    setForwardNote('');
+  };
+
+  const displayMoney = (amt: number) => (showSalaryNumbers ? formatINR(amt) : '₹••,•••');
+
+  const ForwardModal = () => (
+    <Modal
+      open={Boolean(forwardingApt)}
+      onClose={() => setForwardingApt(null)}
+      title="Forward Patient to Another Doctor"
+      subtitle={
+        forwardingApt ? `${forwardingApt.patientName} • From ${forwardingApt.doctorName}` : ''
+      }
+    >
+      <form onSubmit={handleConfirmForward} className="space-y-4">
+        <div>
+          <label className="label">Transfer To Doctor *</label>
+          <select
+            className="input"
+            value={forwardDoctorId}
+            onChange={(e) => setForwardDoctorId(e.target.value)}
+            required
+          >
+            {doctors
+              .filter((d) => d.id !== forwardingApt?.doctorId)
+              .map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name} ({getDoctorUniqueId(d.id)}) — {d.specialty}
+                </option>
+              ))}
+          </select>
+        </div>
+        <div>
+          <label className="label">Referral Note (Optional)</label>
+          <textarea
+            rows={2}
+            className="input"
+            placeholder="e.g., Needs neurotherapy / general physician review..."
+            value={forwardNote}
+            onChange={(e) => setForwardNote(e.target.value)}
+          />
+        </div>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={() => setForwardingApt(null)} className="btn-secondary">
+            Cancel
+          </button>
+          <button type="submit" className="btn-primary">
+            <Forward className="h-4 w-4" /> Forward Patient
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+
   const PunchBar = () => (
     <div className="card mb-6 flex flex-col gap-4 border-brand-200/70 bg-gradient-to-r from-brand-50/70 to-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-brand-800/50 dark:from-brand-950/30 dark:to-slate-900">
       <div className="flex items-start gap-3">
@@ -360,7 +443,12 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                 {showPerson && (
                   <td className="px-4 py-3">
                     <p className="font-semibold text-slate-900 dark:text-white">{r.userName}</p>
-                    <p className="text-[11px] capitalize text-slate-500 dark:text-slate-400">{r.role}</p>
+                    <p className="text-[11px] capitalize text-slate-500 dark:text-slate-400">
+                      <span className="font-mono font-semibold text-brand-700 dark:text-brand-400">
+                        {getUserUniqueId({ id: r.userId, role: r.role })}
+                      </span>{' '}
+                      • {r.role}
+                    </p>
                   </td>
                 )}
                 <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400">{r.shift}</td>
@@ -793,11 +881,29 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                   </div>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     {apt.doctorName} • {formatDateReadable(apt.date)} • {apt.timeSlot} •{' '}
+                    <SensitiveText value={apt.patientPhone} maskedValue={maskPhone(apt.patientPhone)} /> •{' '}
                     {apt.paymentMode || 'Cash (Pay at Clinic)'}
-                    {apt.paymentRef ? ` • UTR: ${apt.paymentRef}` : ''}
+                    {apt.paymentRef ? (
+                      <>
+                        {' '}
+                        • UTR: <SensitiveText value={apt.paymentRef} maskedValue={maskText(apt.paymentRef, 4)} />
+                      </>
+                    ) : null}
                   </p>
+                  {apt.forwardedFromDoctorName && (
+                    <p className="mt-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                      Forwarded from {apt.forwardedFromDoctorName}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openForwardModal(apt)}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    <Forward className="h-3.5 w-3.5" /> Forward
+                  </button>
                   {apt.status === 'Confirmed' && (
                     <button
                       type="button"
@@ -847,7 +953,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                     <StatusBadge status={o.status} />
                   </div>
                   <p className="mt-1 text-slate-600 dark:text-slate-400">
-                    {o.patientName} • {o.doctorName}
+                    <SensitiveText value={o.patientPhone} maskedValue={maskPhone(o.patientPhone)} /> • {o.doctorName}
                   </p>
                   <p className="mt-0.5 text-slate-500 dark:text-slate-400">
                     {formatDateReadable(o.date)} • {o.time} • {o.room}
@@ -857,6 +963,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
             </div>
           </div>
         </div>
+        <ForwardModal />
       </div>
     );
   }
@@ -881,7 +988,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
     return (
       <div className="space-y-6">
         <SectionHeader
-          badge="Doctor Duty Workspace"
+          badge={`Doctor ID: ${getUserUniqueId(currentUser)}`}
           title={`${currentUser.name} — Duty, Salary & OT`}
           description="Manage your assigned patients, daily attendance, OT & therapy schedule, and monthly salary payout."
           actions={
@@ -928,7 +1035,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
           />
           <StatCard
             label="Est. Monthly Payout"
-            value={formatINR(netSalary)}
+            value={displayMoney(netSalary)}
             subtext={mySalary?.paymentStatus || 'Pending'}
             icon={<BadgeIndianRupee className="h-5 w-5" />}
             accent="indigo"
@@ -996,10 +1103,24 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                         <StatusBadge status={apt.status} />
                       </div>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        {formatDateReadable(apt.date)} • {apt.timeSlot} • {apt.patientPhone} • {apt.reason}
+                        {formatDateReadable(apt.date)} • {apt.timeSlot} •{' '}
+                        <SensitiveText value={apt.patientPhone} maskedValue={maskPhone(apt.patientPhone)} /> • {apt.reason}
                       </p>
+                      {apt.forwardedFromDoctorName && (
+                        <p className="mt-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                          Forwarded from {apt.forwardedFromDoctorName}
+                          {apt.forwardedNote ? ` — ${apt.forwardedNote}` : ''}
+                        </p>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openForwardModal(apt)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-300"
+                      >
+                        <Forward className="h-3.5 w-3.5" /> Forward
+                      </button>
                       <select
                         value={apt.status}
                         onChange={(e) => updateAppointmentStatus(apt.id, e.target.value as AppointmentStatus)}
@@ -1068,30 +1189,40 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                   {mySalary.title} • Automatic share calculated from completed appointments.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  downloadPayslip(
-                    mySalary,
-                    settings.clinicName,
-                    settings.workingHours,
-                    settings.phone,
-                    shareEarnings,
-                    docStats.completedVisits,
-                    monthLabel
-                  )
-                }
-                className="btn-primary px-4 py-2 text-xs"
-              >
-                <Download className="h-4 w-4" /> Download B&amp;W Payslip
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowSalaryNumbers((v) => !v)}
+                  className="btn-secondary px-3 py-2 text-xs"
+                >
+                  {showSalaryNumbers ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showSalaryNumbers ? 'Hide Salary' : 'Show Salary'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadPayslip(
+                      mySalary,
+                      settings.clinicName,
+                      settings.workingHours,
+                      settings.phone,
+                      shareEarnings,
+                      docStats.completedVisits,
+                      monthLabel
+                    )
+                  }
+                  className="btn-primary px-4 py-2 text-xs"
+                >
+                  <Download className="h-4 w-4" /> Download B&amp;W Payslip
+                </button>
+              </div>
             </div>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
                 <p className="text-xs text-slate-500">Base Salary</p>
                 <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
-                  {formatINR(mySalary.baseSalary)}
+                  {displayMoney(mySalary.baseSalary)}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
@@ -1099,20 +1230,20 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                   Consultation Share ({mySalary.consultationSharePct}%)
                 </p>
                 <p className="mt-1 text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                  + {formatINR(shareEarnings)}
+                  + {displayMoney(shareEarnings)}
                 </p>
                 <p className="text-[11px] text-slate-400">{docStats.completedVisits} completed visits</p>
               </div>
               <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
                 <p className="text-xs text-slate-500">Bonus / Deductions</p>
                 <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
-                  +{formatINR(mySalary.bonus)} / -{formatINR(mySalary.deductions)}
+                  +{displayMoney(mySalary.bonus)} / -{displayMoney(mySalary.deductions)}
                 </p>
               </div>
               <div className="rounded-xl border border-brand-300 bg-brand-50/70 p-4 dark:border-brand-700 dark:bg-brand-950/40">
                 <p className="text-xs font-semibold text-brand-700 dark:text-brand-300">Net Payable</p>
                 <p className="mt-1 text-2xl font-bold text-brand-700 dark:text-brand-300">
-                  {formatINR(netSalary)}
+                  {displayMoney(netSalary)}
                 </p>
                 <div className="mt-1">
                   <StatusBadge status={mySalary.paymentStatus} />
@@ -1163,7 +1294,8 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                       <StatusBadge status={o.status} />
                     </div>
                     <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                      Patient: <strong>{o.patientName}</strong> ({o.patientPhone}) • Doctor: {o.doctorName}
+                      Patient: <strong>{o.patientName}</strong> (
+                      <SensitiveText value={o.patientPhone} maskedValue={maskPhone(o.patientPhone)} />) • Doctor: {o.doctorName}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                       {formatDateReadable(o.date)} • {o.time} ({o.duration}) • {o.room}
@@ -1202,12 +1334,16 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                 />
               </div>
               <div>
-                <label className="label">Patient Phone</label>
+                <label className="label">Patient Phone ({otForm.patientPhone.length}/10)</label>
                 <input
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
                   value={otForm.patientPhone}
-                  onChange={(e) => setOtForm((f) => ({ ...f, patientPhone: e.target.value }))}
-                  className="input"
-                  placeholder="+91 98XXXXXX10"
+                  onChange={(e) => setOtForm((f) => ({ ...f, patientPhone: sanitizePhone10(e.target.value) }))}
+                  className="input tracking-wider"
+                  placeholder="10-digit number"
                 />
               </div>
             </div>
@@ -1277,6 +1413,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
             </div>
           </form>
         </Modal>
+        <ForwardModal />
       </div>
     );
   }
@@ -1305,7 +1442,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
   return (
     <div className="space-y-6">
       <SectionHeader
-        badge="Admin Operations Console"
+        badge={`Admin ID: ${getUserUniqueId(currentUser)}`}
         title="Staff, Attendance, Salary & OT"
         description="Complete clinic control: verify online/cash payments, track doctor & staff attendance, manage monthly payroll, and schedule OT/therapy rooms."
         actions={
@@ -1336,7 +1473,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
         />
         <StatCard
           label="Monthly Payroll"
-          value={formatINR(totalMonthlyPayroll)}
+          value={displayMoney(totalMonthlyPayroll)}
           subtext={`${salaries.length} doctors & staff`}
           icon={<BadgeIndianRupee className="h-5 w-5" />}
           accent="indigo"
@@ -1419,8 +1556,13 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                     </div>
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       {apt.doctorName} • {formatDateReadable(apt.date)} • {apt.paymentMode || 'Cash (Pay at Clinic)'}
-                      {apt.paymentRef ? ` • UTR: ${apt.paymentRef}` : ''} • Fee:{' '}
-                      {formatINR(apt.consultationFee || doctorMap.get(apt.doctorId)?.fee || 500)}
+                      {apt.paymentRef ? (
+                        <>
+                          {' '}
+                          • UTR: <SensitiveText value={apt.paymentRef} maskedValue={maskText(apt.paymentRef, 4)} />
+                        </>
+                      ) : null}{' '}
+                      • Fee: {formatINR(apt.consultationFee || doctorMap.get(apt.doctorId)?.fee || 500)}
                     </p>
                   </div>
                   <button
@@ -1499,32 +1641,43 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                 Edit base salary, bonus, deductions, mark Paid/Pending, and download B&amp;W payslips.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                exportToCsv(
-                  `Clinic_Payroll_${monthLabel.replace(/\s+/g, '_')}.csv`,
-                  ['Name', 'Role', 'Base Salary', 'Share %', 'Bonus', 'Deductions', 'Net Payable', 'Status'],
-                  salaries.map((s) => {
-                    const stats = getDoctorConsultationStats(getLinkedDoctorIdForUser(s.userId));
-                    const share = Math.round(((stats.revenue || 0) * (s.consultationSharePct || 0)) / 100);
-                    return [
-                      s.name,
-                      s.role,
-                      s.baseSalary,
-                      s.consultationSharePct,
-                      s.bonus,
-                      s.deductions,
-                      Math.max(0, s.baseSalary + share + s.bonus - s.deductions),
-                      s.paymentStatus,
-                    ];
-                  })
-                )
-              }
-              className="btn-secondary px-3 py-1.5 text-xs"
-            >
-              <Download className="h-3.5 w-3.5" /> Export Payroll CSV
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSalaryNumbers((v) => !v)}
+                className="btn-secondary px-3 py-1.5 text-xs"
+              >
+                {showSalaryNumbers ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                {showSalaryNumbers ? 'Hide Amounts' : 'Show Amounts'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  exportToCsv(
+                    `Clinic_Payroll_${monthLabel.replace(/\s+/g, '_')}.csv`,
+                    ['ID', 'Name', 'Role', 'Base Salary', 'Share %', 'Bonus', 'Deductions', 'Net Payable', 'Status'],
+                    salaries.map((s) => {
+                      const stats = getDoctorConsultationStats(getLinkedDoctorIdForUser(s.userId));
+                      const share = Math.round(((stats.revenue || 0) * (s.consultationSharePct || 0)) / 100);
+                      return [
+                        getUserUniqueId({ id: s.userId, role: s.role }),
+                        s.name,
+                        s.role,
+                        s.baseSalary,
+                        s.consultationSharePct,
+                        s.bonus,
+                        s.deductions,
+                        Math.max(0, s.baseSalary + share + s.bonus - s.deductions),
+                        s.paymentStatus,
+                      ];
+                    })
+                  )
+                }
+                className="btn-secondary px-3 py-1.5 text-xs"
+              >
+                <Download className="h-3.5 w-3.5" /> Export Payroll CSV
+              </button>
+            </div>
           </div>
           <div className="grid gap-4 p-5 md:grid-cols-2">
             {salaries.map((s) => {
@@ -1539,7 +1692,12 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-bold text-slate-900 dark:text-white">{s.name}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">{s.name}</p>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          {getUserUniqueId({ id: s.userId, role: s.role })}
+                        </span>
+                      </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{s.title}</p>
                     </div>
                     <StatusBadge status={s.paymentStatus} />
@@ -1547,25 +1705,25 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                   <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-800/70">
                     <div>
                       <p className="text-slate-400">Base Salary</p>
-                      <p className="font-semibold text-slate-900 dark:text-white">{formatINR(s.baseSalary)}</p>
+                      <p className="font-semibold text-slate-900 dark:text-white">{displayMoney(s.baseSalary)}</p>
                     </div>
                     <div>
                       <p className="text-slate-400">
                         {s.role === 'doctor' ? `Share (${s.consultationSharePct}%)` : 'Consult Share'}
                       </p>
                       <p className="font-semibold text-emerald-600 dark:text-emerald-400">
-                        {s.role === 'doctor' ? `+${formatINR(share)}` : '—'}
+                        {s.role === 'doctor' ? `+${displayMoney(share)}` : '—'}
                       </p>
                     </div>
                     <div>
                       <p className="text-slate-400">Bonus / Deduction</p>
                       <p className="font-semibold text-slate-800 dark:text-slate-200">
-                        +{formatINR(s.bonus)} / -{formatINR(s.deductions)}
+                        +{displayMoney(s.bonus)} / -{displayMoney(s.deductions)}
                       </p>
                     </div>
                     <div>
                       <p className="text-slate-400">Net Payable</p>
-                      <p className="text-sm font-bold text-brand-700 dark:text-brand-300">{formatINR(net)}</p>
+                      <p className="text-sm font-bold text-brand-700 dark:text-brand-300">{displayMoney(net)}</p>
                     </div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -1655,7 +1813,8 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                     <StatusBadge status={o.status} />
                   </div>
                   <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                    Patient: <strong>{o.patientName}</strong> ({o.patientPhone}) • Doctor: {o.doctorName}
+                    Patient: <strong>{o.patientName}</strong> (
+                    <SensitiveText value={o.patientPhone} maskedValue={maskPhone(o.patientPhone)} />) • Doctor: {o.doctorName}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     {formatDateReadable(o.date)} • {o.time} ({o.duration}) • {o.room}
@@ -1697,12 +1856,16 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
               />
             </div>
             <div>
-              <label className="label">Patient Phone</label>
+              <label className="label">Patient Phone ({otForm.patientPhone.length}/10)</label>
               <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[0-9]{10}"
                 value={otForm.patientPhone}
-                onChange={(e) => setOtForm((f) => ({ ...f, patientPhone: e.target.value }))}
-                className="input"
-                placeholder="+91 98XXXXXX10"
+                onChange={(e) => setOtForm((f) => ({ ...f, patientPhone: sanitizePhone10(e.target.value) }))}
+                className="input tracking-wider"
+                placeholder="10-digit number"
               />
             </div>
           </div>

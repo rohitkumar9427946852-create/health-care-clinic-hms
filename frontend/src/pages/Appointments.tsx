@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  Forward,
   MessageCircle,
   ReceiptText,
   Search,
@@ -13,8 +14,19 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { Appointment, AppointmentStatus, LeadSource } from '../types';
-import { buildGoogleCalendarUrl, downloadAppointmentReceipt, exportToCsv, formatDateReadable, formatSourceLabel, todayIso } from '../utils';
-import { Modal, SectionHeader, StatusBadge } from '../shared/UI';
+import {
+  buildGoogleCalendarUrl,
+  downloadAppointmentReceipt,
+  exportToCsv,
+  formatDateReadable,
+  formatSourceLabel,
+  getDoctorUniqueId,
+  isValidPhone10,
+  maskPhone,
+  sanitizePhone10,
+  todayIso,
+} from '../utils';
+import { Modal, SectionHeader, SensitiveText, StatusBadge } from '../shared/UI';
 import { AppointmentReceiptModal } from '../shared/AppointmentReceipt';
 
 interface AppointmentsViewProps {
@@ -35,6 +47,7 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
     settings,
     addAppointment,
     updateAppointmentStatus,
+    forwardAppointment,
     triggerReminder,
   } = useHMS();
 
@@ -42,6 +55,9 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [sourceFilter, setSourceFilter] = useState<string>('All');
   const [receiptAppointment, setReceiptAppointment] = useState<Appointment | null>(null);
+  const [forwardingApt, setForwardingApt] = useState<Appointment | null>(null);
+  const [forwardDoctorId, setForwardDoctorId] = useState('');
+  const [forwardNote, setForwardNote] = useState('');
 
   const getSerialFor = (apt: Appointment): number => {
     if (apt.serialNo && apt.serialNo > 0) return apt.serialNo;
@@ -58,7 +74,9 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
   const [date, setDate] = useState(todayIso());
   const [timeSlot, setTimeSlot] = useState('');
   const [patientName, setPatientName] = useState(currentUser?.role === 'patient' ? currentUser.name : '');
-  const [patientPhone, setPatientPhone] = useState(currentUser?.role === 'patient' ? currentUser.phone : '');
+  const [patientPhone, setPatientPhone] = useState(
+    currentUser?.role === 'patient' ? sanitizePhone10(currentUser.phone) : ''
+  );
   const [patientEmail, setPatientEmail] = useState(currentUser?.role === 'patient' ? currentUser.email : '');
   const [source, setSource] = useState<LeadSource>('WhatsApp Bot');
   const [reason, setReason] = useState('');
@@ -79,10 +97,29 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
   const isDoctor = currentUser?.role === 'doctor';
   const canManage = currentUser?.role === 'admin' || currentUser?.role === 'staff' || isDoctor;
 
+  const openForwardModal = (apt: Appointment) => {
+    const altDoc = doctors.find((d) => d.id !== apt.doctorId);
+    setForwardingApt(apt);
+    setForwardDoctorId(altDoc?.id || '');
+    setForwardNote('');
+  };
+
+  const handleConfirmForward = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forwardingApt || !forwardDoctorId) return;
+    forwardAppointment(forwardingApt.id, forwardDoctorId, forwardNote);
+    setForwardingApt(null);
+    setForwardNote('');
+  };
+
+  const doctorLinkedId = isDoctor
+    ? currentUser?.linkedDoctorId || doctors.find((d) => d.name === currentUser?.name)?.id
+    : undefined;
+
   const visibleAppointments = useMemo(() => {
     return appointments.filter((a) => {
       if (isPatient && a.patientEmail.toLowerCase() !== currentUser.email.toLowerCase()) return false;
-      if (isDoctor && currentUser.linkedDoctorId && a.doctorId !== currentUser.linkedDoctorId) return false;
+      if (isDoctor && doctorLinkedId && a.doctorId !== doctorLinkedId) return false;
       if (statusFilter !== 'All' && a.status !== statusFilter) return false;
       if (sourceFilter !== 'All' && a.source !== sourceFilter) return false;
       const q = search.trim().toLowerCase();
@@ -97,11 +134,15 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
       }
       return true;
     });
-  }, [appointments, currentUser, isPatient, isDoctor, statusFilter, sourceFilter, search]);
+  }, [appointments, currentUser, isPatient, isDoctor, doctorLinkedId, statusFilter, sourceFilter, search]);
 
   const handleBook = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedDoc || !patientName.trim() || !patientPhone.trim()) return;
+    if (!selectedDoc || !patientName.trim()) return;
+    if (!isValidPhone10(patientPhone)) {
+      setPaymentError('Please enter an exact 10-digit WhatsApp mobile number.');
+      return;
+    }
     if (!paymentMode) {
       setPaymentError('Please select either Cash or Online Payment to continue.');
       return;
@@ -225,8 +266,13 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
                   <span className="font-bold text-brand-700 dark:text-brand-400">
                     Token #{String(getSerialFor(apt)).padStart(2, '0')}
                   </span>{' '}
-                  • {apt.id} • {apt.patientPhone}
+                  • {apt.id} • <SensitiveText value={apt.patientPhone} maskedValue={maskPhone(apt.patientPhone)} />
                 </p>
+                {apt.forwardedFromDoctorName && (
+                  <p className="mt-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                    Forwarded from {apt.forwardedFromDoctorName}
+                  </p>
+                )}
               </div>
               <StatusBadge status={apt.status} />
             </div>
@@ -295,14 +341,24 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
                 Download Receipt
               </button>
               {canManage && (
-                <button
-                  type="button"
-                  onClick={() => triggerReminder(apt.id, apt.reminder24hSent ? '2h' : '24h')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
-                >
-                  <MessageCircle className="h-3 w-3" />
-                  {apt.reminder2hSent ? '2h Sent' : apt.reminder24hSent ? 'Send 2h' : 'Remind'}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => openForwardModal(apt)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+                  >
+                    <Forward className="h-3 w-3" />
+                    Forward
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerReminder(apt.id, apt.reminder24hSent ? '2h' : '24h')}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                  >
+                    <MessageCircle className="h-3 w-3" />
+                    {apt.reminder2hSent ? '2h Sent' : apt.reminder24hSent ? 'Send 2h' : 'Remind'}
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -337,12 +393,18 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
                       <span className="font-bold text-brand-700 dark:text-brand-400">
                         Token #{String(getSerialFor(apt)).padStart(2, '0')}
                       </span>{' '}
-                      • {apt.id} • {apt.patientPhone}
+                      • {apt.id} • <SensitiveText value={apt.patientPhone} maskedValue={maskPhone(apt.patientPhone)} />
                     </p>
+                    {apt.forwardedFromDoctorName && (
+                      <p className="mt-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                        Forwarded from {apt.forwardedFromDoctorName}
+                      </p>
+                    )}
                     <p className="mt-0.5 max-w-[190px] truncate text-xs text-slate-400">{apt.reason}</p>
                   </td>
                   <td className="px-3 py-3.5">
                     <p className="whitespace-nowrap font-semibold text-slate-800 dark:text-slate-200">{apt.doctorName}</p>
+                    <p className="text-[11px] font-mono text-slate-400">{getDoctorUniqueId(apt.doctorId)}</p>
                     <p className="text-xs text-brand-700 dark:text-brand-400">{apt.specialty}</p>
                   </td>
                   <td className="px-3 py-3.5 whitespace-nowrap">
@@ -423,6 +485,15 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
                       </button>
                       {canManage && (
                         <>
+                          <button
+                            type="button"
+                            onClick={() => openForwardModal(apt)}
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-300"
+                            title="Forward patient to another doctor"
+                          >
+                            <Forward className="h-3 w-3" />
+                            Forward
+                          </button>
                           <button
                             type="button"
                             onClick={() => triggerReminder(apt.id, apt.reminder24hSent ? '2h' : '24h')}
@@ -532,8 +603,18 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
               <input className="input" value={patientName} onChange={(e) => setPatientName(e.target.value)} placeholder="Full name" required />
             </div>
             <div>
-              <label className="label">WhatsApp Number *</label>
-              <input className="input" value={patientPhone} onChange={(e) => setPatientPhone(e.target.value)} placeholder="+91 98765 43210" required />
+              <label className="label">WhatsApp Number * ({patientPhone.length}/10)</label>
+              <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[0-9]{10}"
+                className="input tracking-wider"
+                value={patientPhone}
+                onChange={(e) => setPatientPhone(sanitizePhone10(e.target.value))}
+                placeholder="10-digit number"
+                required
+              />
             </div>
           </div>
           <div>
@@ -641,6 +722,59 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
             </button>
             <button type="submit" className="btn-primary">
               Confirm & Get Receipt
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Forward Appointment to Another Doctor Modal */}
+      <Modal
+        open={Boolean(forwardingApt)}
+        onClose={() => setForwardingApt(null)}
+        title="Forward Patient to Another Doctor"
+        subtitle={
+          forwardingApt
+            ? `${forwardingApt.patientName} • Currently with ${forwardingApt.doctorName}`
+            : ''
+        }
+      >
+        <form onSubmit={handleConfirmForward} className="space-y-4">
+          <div>
+            <label className="label">Select Target Doctor *</label>
+            <select
+              className="input"
+              value={forwardDoctorId}
+              onChange={(e) => setForwardDoctorId(e.target.value)}
+              required
+            >
+              {doctors
+                .filter((d) => d.id !== forwardingApt?.doctorId)
+                .map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name} ({getDoctorUniqueId(d.id)}) — {d.specialty}
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div>
+            <label className="label">Reason / Referral Note (Optional)</label>
+            <textarea
+              className="input min-h-[80px]"
+              placeholder="e.g., Referred for neurotherapy / specialist evaluation..."
+              value={forwardNote}
+              onChange={(e) => setForwardNote(e.target.value)}
+            />
+          </div>
+          <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            Patient ko naye doctor ke ID me transfer kar diya jayega aur naya Token Number automatically assign hoga.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setForwardingApt(null)} className="btn-secondary">
+              Cancel
+            </button>
+            <button type="submit" className="btn-primary">
+              <Forward className="h-4 w-4" />
+              Confirm Forward
             </button>
           </div>
         </form>

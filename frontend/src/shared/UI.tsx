@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { X, CheckCircle2, AlertTriangle, Info, XCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, CheckCircle2, AlertTriangle, Info, XCircle, Eye, EyeOff } from 'lucide-react';
 
 export const SectionHeader: React.FC<{
   badge: string;
@@ -143,6 +143,33 @@ export const Modal: React.FC<{
         <div className="p-5 sm:p-6">{children}</div>
       </div>
     </div>
+  );
+};
+
+export const SensitiveText: React.FC<{
+  value?: string;
+  maskedValue: string;
+  className?: string;
+  title?: string;
+}> = ({ value, maskedValue, className = '', title = 'Toggle visibility' }) => {
+  const [visible, setVisible] = useState(false);
+  if (!value) return <span className={className}>—</span>;
+  return (
+    <span className={`inline-flex items-center gap-1 ${className}`}>
+      <span className="tabular-nums">{visible ? value : maskedValue}</span>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setVisible((v) => !v);
+        }}
+        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-700/70 dark:hover:text-slate-200"
+        title={visible ? 'Hide sensitive data' : title}
+        aria-label={visible ? 'Hide sensitive data' : 'Show sensitive data'}
+      >
+        {visible ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+      </button>
+    </span>
   );
 };
 

@@ -28,6 +28,7 @@ export interface UserProfile {
   insuranceId?: string;
   medicalNotes?: string;
   // Doctor / staff specific
+  uniqueCode?: string;
   specialization?: string;
   licenseNumber?: string;
   linkedDoctorId?: string;
@@ -94,6 +95,9 @@ export interface Appointment {
   paymentStatus?: 'Pay at Clinic' | 'Pending Verification' | 'Paid';
   paymentRef?: string;
   consultationFee?: number;
+  forwardedFromDoctorId?: string;
+  forwardedFromDoctorName?: string;
+  forwardedNote?: string;
   notes?: string;
   createdAt: string;
 }

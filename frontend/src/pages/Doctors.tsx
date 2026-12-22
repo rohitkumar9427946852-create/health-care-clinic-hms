@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { Doctor, DoctorStatus } from '../types';
-import { Modal, SectionHeader, StatusBadge } from '../shared/UI';
+import { Modal, SectionHeader, SensitiveText, StatusBadge } from '../shared/UI';
+import { getDoctorUniqueId, maskPhone, sanitizePhone10 } from '../utils';
 
 interface DoctorsViewProps {
   onBookDoctor: (doctorId: string) => void;
@@ -51,7 +52,7 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
     setEditExperience(doc.experienceYears);
     setEditFee(doc.fee);
     setEditRoom(doc.room);
-    setEditPhone(doc.phone);
+    setEditPhone(sanitizePhone10(doc.phone));
     setEditEmail(doc.email);
     setEditLanguages(doc.languages.join(', '));
     setEditSlots(doc.timeSlots.join(', '));
@@ -69,7 +70,7 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
       experienceYears: Number(editExperience) || 0,
       fee: Number(editFee) || 500,
       room: editRoom.trim() || editingDoctor.room,
-      phone: editPhone.trim() || editingDoctor.phone,
+      phone: editPhone.length === 10 ? `+91 ${editPhone.slice(0, 5)} ${editPhone.slice(5)}` : editingDoctor.phone,
       email: editEmail.trim() || editingDoctor.email,
       languages: editLanguages
         .split(',')
@@ -130,7 +131,7 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
       experienceYears: Number(experienceYears) || 5,
       fee: Number(fee) || 600,
       room: room.trim() || 'Chamber 4 • Health Care Clinic',
-      phone: phone.trim() || '+91 82698 28203',
+      phone: phone.length === 10 ? `+91 ${phone.slice(0, 5)} ${phone.slice(5)}` : '+91 82698 28203',
       email: email.trim() || 'doctor@healthcareclinic.in',
       status: 'Available',
       availableDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
@@ -217,7 +218,12 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-              <StatusBadge status={doc.status} />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <StatusBadge status={doc.status} />
+                <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  {getDoctorUniqueId(doc.id)}
+                </span>
+              </div>
               <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 Fee:{' '}
                 <strong className="text-slate-900 dark:text-white">
@@ -353,7 +359,8 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
               <div className="rounded-xl border border-slate-200 p-3.5 text-xs dark:border-slate-800">
                 <p className="font-semibold text-slate-500 dark:text-slate-400">Direct Contact</p>
                 <p className="mt-1.5 flex items-center gap-2 font-medium text-slate-800 dark:text-slate-200">
-                  <Phone className="h-3.5 w-3.5 text-brand-600" /> {selectedDoctor.phone}
+                  <Phone className="h-3.5 w-3.5 text-brand-600" />
+                  <SensitiveText value={selectedDoctor.phone} maskedValue={maskPhone(selectedDoctor.phone)} />
                 </p>
                 <p className="mt-1 flex items-center gap-2 font-medium text-slate-800 dark:text-slate-200">
                   <Mail className="h-3.5 w-3.5 text-brand-600" /> {selectedDoctor.email}
@@ -439,8 +446,16 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
               <input className="input" value={editRoom} onChange={(e) => setEditRoom(e.target.value)} />
             </div>
             <div>
-              <label className="label">Phone Number</label>
-              <input className="input" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
+              <label className="label">Phone Number ({editPhone.length}/10)</label>
+              <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[0-9]{10}"
+                className="input tracking-wider"
+                value={editPhone}
+                onChange={(e) => setEditPhone(sanitizePhone10(e.target.value))}
+              />
             </div>
             <div>
               <label className="label">Email</label>
@@ -508,8 +523,17 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
               <input className="input" value={room} onChange={(e) => setRoom(e.target.value)} placeholder="Block A • Room 205" />
             </div>
             <div>
-              <label className="label">Phone</label>
-              <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98100 00000" />
+              <label className="label">Phone ({phone.length}/10)</label>
+              <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[0-9]{10}"
+                className="input tracking-wider"
+                value={phone}
+                onChange={(e) => setPhone(sanitizePhone10(e.target.value))}
+                placeholder="10-digit number"
+              />
             </div>
           </div>
           <div>

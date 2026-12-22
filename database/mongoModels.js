@@ -83,6 +83,9 @@ export function createModels(mongoose) {
       paymentStatus: { type: String, default: 'Pay at Clinic' },
       paymentRef: String,
       consultationFee: Number,
+      forwardedFromDoctorId: String,
+      forwardedFromDoctorName: String,
+      forwardedNote: String,
       notes: String,
     },
     { timestamps: true }

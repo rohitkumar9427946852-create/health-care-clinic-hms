@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { UserRole } from '../types';
+import { isValidPhone10, sanitizePhone10 } from '../utils';
 
 export const LoginPage: React.FC = () => {
   const { login, register, accountExists, resetPassword, settings } = useHMS();
@@ -23,6 +24,9 @@ export const LoginPage: React.FC = () => {
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
   const [loginMethod, setLoginMethod] = useState<'mobile' | 'email'>('mobile');
   const [showPwd, setShowPwd] = useState(false);
+  const [showRegPwd, setShowRegPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -125,8 +129,8 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setError('');
     const identifier = loginMethod === 'mobile' ? phoneLogin : email;
-    if (loginMethod === 'mobile' && identifier.replace(/\D/g, '').length < 10) {
-      setError('Please enter a valid 10-digit mobile number.');
+    if (loginMethod === 'mobile' && !isValidPhone10(identifier)) {
+      setError('Please enter an exact 10-digit mobile number.');
       return;
     }
     const res = login(identifier, password, remember);
@@ -138,6 +142,10 @@ export const LoginPage: React.FC = () => {
     setError('');
     if (!fullName.trim() || !regEmail.trim() || !regPhone.trim() || regPassword.length < 6) {
       setError('Please enter your name, email, mobile number, and a password (min 6 characters).');
+      return;
+    }
+    if (!isValidPhone10(regPhone)) {
+      setError('Mobile number must be exactly 10 digits.');
       return;
     }
     const res = register({
@@ -375,29 +383,49 @@ export const LoginPage: React.FC = () => {
                     <label className="label" htmlFor="forgot-new-pwd">
                       New Password
                     </label>
-                    <input
-                      id="forgot-new-pwd"
-                      type="password"
-                      className="input"
-                      placeholder="Min 6 characters"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      required
-                    />
+                    <div className="relative">
+                      <input
+                        id="forgot-new-pwd"
+                        type={showNewPwd ? 'text' : 'password'}
+                        className="input pr-10"
+                        placeholder="Min 6 characters"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPwd((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                        aria-label={showNewPwd ? 'Hide password' : 'Show password'}
+                      >
+                        {showNewPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
                   </div>
                   <div>
                     <label className="label" htmlFor="forgot-confirm-pwd">
                       Confirm New Password
                     </label>
-                    <input
-                      id="forgot-confirm-pwd"
-                      type="password"
-                      className="input"
-                      placeholder="Re-enter new password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      required
-                    />
+                    <div className="relative">
+                      <input
+                        id="forgot-confirm-pwd"
+                        type={showConfirmPwd ? 'text' : 'password'}
+                        className="input pr-10"
+                        placeholder="Re-enter new password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPwd((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                        aria-label={showConfirmPwd ? 'Hide password' : 'Show password'}
+                      >
+                        {showConfirmPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
                   </div>
                   <button type="submit" className="btn-primary w-full py-3">
                     Update Password
@@ -464,14 +492,28 @@ export const LoginPage: React.FC = () => {
                       </span>
                       <input
                         id="login-phone"
-                        type="tel"
+                        type={showPwd ? 'tel' : 'password'}
                         inputMode="numeric"
-                        className="input pl-12"
+                        maxLength={10}
+                        pattern="[0-9]{10}"
+                        className="input pl-12 pr-14 tracking-wider"
                         placeholder="Enter 10-digit mobile number"
                         value={phoneLogin}
-                        onChange={(e) => setPhoneLogin(e.target.value)}
+                        onChange={(e) => setPhoneLogin(sanitizePhone10(e.target.value))}
                         required
                       />
+                      <span className="pointer-events-none absolute right-9 text-[10px] font-semibold text-slate-400">
+                        {phoneLogin.length}/10
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowPwd((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                        aria-label={showPwd ? 'Hide sensitive details' : 'Show sensitive details'}
+                        title={showPwd ? 'Hide mobile & password' : 'Show mobile & password'}
+                      >
+                        {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
                     </div>
                   </div>
                 ) : (
@@ -574,13 +616,16 @@ export const LoginPage: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="label">Mobile Number *</label>
+                    <label className="label">Mobile Number * ({regPhone.length}/10)</label>
                     <input
                       type="tel"
-                      className="input"
-                      placeholder="Enter 10-digit number"
+                      inputMode="numeric"
+                      maxLength={10}
+                      pattern="[0-9]{10}"
+                      className="input tracking-wider"
+                      placeholder="10-digit number"
                       value={regPhone}
-                      onChange={(e) => setRegPhone(e.target.value)}
+                      onChange={(e) => setRegPhone(sanitizePhone10(e.target.value))}
                       required
                     />
                   </div>
@@ -597,14 +642,24 @@ export const LoginPage: React.FC = () => {
                   </div>
                   <div>
                     <label className="label">Password *</label>
-                    <input
-                      type="password"
-                      className="input"
-                      placeholder="Min 6 characters"
-                      value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
-                      required
-                    />
+                    <div className="relative">
+                      <input
+                        type={showRegPwd ? 'text' : 'password'}
+                        className="input pr-10"
+                        placeholder="Min 6 characters"
+                        value={regPassword}
+                        onChange={(e) => setRegPassword(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowRegPwd((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                        aria-label={showRegPwd ? 'Hide password' : 'Show password'}
+                      >
+                        {showRegPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
                   </div>
                 </div>
 

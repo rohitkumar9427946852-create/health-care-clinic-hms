@@ -38,6 +38,55 @@ export function generateId(prefix: string): string {
   return `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
+export function sanitizePhone10(raw: string): string {
+  let digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) {
+    digits = digits.slice(2);
+  } else if (digits.length === 11 && digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
+  return digits.slice(0, 10);
+}
+
+export function isValidPhone10(raw: string): boolean {
+  return sanitizePhone10(raw).length === 10;
+}
+
+export function maskPhone(phone?: string): string {
+  const d = sanitizePhone10(phone || '');
+  if (!d) return '••••••••••';
+  return `+91 ••••• ••${d.slice(-3)}`;
+}
+
+export function maskText(value?: string, visibleEnd = 3): string {
+  const s = String(value || '');
+  if (!s) return '—';
+  if (s.length <= visibleEnd) return '•'.repeat(Math.max(4, s.length));
+  return `${'•'.repeat(Math.min(8, Math.max(4, s.length - visibleEnd)))}${s.slice(-visibleEnd)}`;
+}
+
+export function getDoctorUniqueId(doctorId?: string): string {
+  if (!doctorId) return 'HCC-DOC-000';
+  if (doctorId === 'doc-1') return 'HCC-DOC-001';
+  if (doctorId === 'doc-2') return 'HCC-DOC-002';
+  if (doctorId === 'doc-3') return 'HCC-DOC-003';
+  const digits = doctorId.replace(/\D/g, '').slice(-3).padStart(3, '0');
+  return `HCC-DOC-${digits}`;
+}
+
+export function getUserUniqueId(user?: { id?: string; role?: string; linkedDoctorId?: string; uniqueCode?: string } | null): string {
+  if (!user) return 'HCC-USR-000';
+  if (user.uniqueCode) return user.uniqueCode;
+  if (user.linkedDoctorId) return getDoctorUniqueId(user.linkedDoctorId);
+  if (user.id === 'usr-admin') return 'HCC-DOC-001';
+  if (user.id === 'usr-doc') return 'HCC-DOC-002';
+  if (user.id === 'usr-doc-santosh') return 'HCC-DOC-003';
+  if (user.id === 'usr-staff') return 'HCC-STF-001';
+  const prefix = user.role === 'doctor' ? 'DOC' : user.role === 'staff' ? 'STF' : user.role === 'admin' ? 'ADM' : 'PT';
+  const suffix = (user.id || '001').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase();
+  return `HCC-${prefix}-${suffix}`;
+}
+
 export function normalizePhoneE164(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (!digits) return '';

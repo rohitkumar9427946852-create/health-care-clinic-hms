@@ -11,8 +11,8 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { MedicalReport, ReportStatus } from '../types';
-import { formatDateReadable, todayIso } from '../utils';
-import { Modal, SectionHeader, StatusBadge } from '../shared/UI';
+import { formatDateReadable, maskPhone, sanitizePhone10, todayIso } from '../utils';
+import { Modal, SectionHeader, SensitiveText, StatusBadge } from '../shared/UI';
 
 export const ReportsView: React.FC = () => {
   const { currentUser, doctors, reports, addReport, notifyReportWhatsapp } = useHMS();
@@ -309,7 +309,9 @@ export const ReportsView: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60">
               <div className="text-xs">
                 <p className="font-bold text-slate-900 dark:text-white">Patient: {activeReport.patientName}</p>
-                <p className="text-slate-500 dark:text-slate-400">{activeReport.patientPhone} • {activeReport.patientEmail}</p>
+                <p className="text-slate-500 dark:text-slate-400">
+                  <SensitiveText value={activeReport.patientPhone} maskedValue={maskPhone(activeReport.patientPhone)} /> • {activeReport.patientEmail}
+                </p>
                 <p className="mt-1 text-slate-600 dark:text-slate-300">Reviewed by {activeReport.doctorName}</p>
               </div>
               <StatusBadge status={activeReport.status} />
@@ -405,8 +407,17 @@ export const ReportsView: React.FC = () => {
               <input type="email" className="input" value={patientEmail} onChange={(e) => setPatientEmail(e.target.value)} placeholder="patient@healthcareclinic.in" />
             </div>
             <div>
-              <label className="label">Patient WhatsApp Phone</label>
-              <input className="input" value={patientPhone} onChange={(e) => setPatientPhone(e.target.value)} placeholder="+91 99001 44556" />
+              <label className="label">Patient WhatsApp Phone ({patientPhone.length}/10)</label>
+              <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[0-9]{10}"
+                className="input tracking-wider"
+                value={patientPhone}
+                onChange={(e) => setPatientPhone(sanitizePhone10(e.target.value))}
+                placeholder="10-digit number"
+              />
             </div>
             <div>
               <label className="label">Overall Status</label>
