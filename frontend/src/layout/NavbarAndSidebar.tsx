@@ -83,7 +83,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onOpenAutomationTab,
   children,
 }) => {
-  const { currentUser, doctors, settings, darkMode, liveDbStatus, toggleDarkMode, logout } = useHMS();
+  const { currentUser, doctors, settings, darkMode, toggleDarkMode, logout } = useHMS();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [hoveredNav, setHoveredNav] = useState<NavSection | null>(null);
@@ -349,41 +349,32 @@ export const AppShell: React.FC<AppShellProps> = ({
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <div className="flex min-w-0 items-center gap-2 text-sm">
-                <span className="truncate font-semibold text-slate-900 dark:text-white">
-                  {currentItem?.label}
-                </span>
-                <span className="hidden text-slate-300 sm:inline dark:text-slate-700">•</span>
-                <span className="hidden truncate text-xs text-slate-500 sm:inline dark:text-slate-400">
+              <div className="flex min-w-0 items-center gap-2.5 text-sm">
+                {activeSection === 'dashboard' ? (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white lg:hidden">
+                      <Activity className="h-4 w-4" />
+                    </span>
+                    <span className="truncate text-base font-extrabold tracking-tight text-slate-900 sm:text-lg dark:text-white">
+                      {settings.clinicName}
+                    </span>
+                    <span className="hidden rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-200 md:inline-flex dark:bg-brand-900/40 dark:text-brand-300 dark:ring-brand-800">
+                      A Complete Health Care
+                    </span>
+                  </div>
+                ) : (
+                  <span className="truncate font-semibold text-slate-900 dark:text-white">
+                    {currentItem?.label}
+                  </span>
+                )}
+                <span className="hidden text-slate-300 xl:inline dark:text-slate-700">•</span>
+                <span className="hidden truncate text-xs text-slate-500 xl:inline dark:text-slate-400">
                   {settings.workingHours}
                 </span>
               </div>
             </div>
 
             <div className="flex shrink-0 items-center gap-2.5">
-              {/* Minimal Live DB Status */}
-              <span
-                className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium md:inline-flex ${
-                  liveDbStatus === 'mongodb'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300'
-                    : liveDbStatus === 'json'
-                      ? 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-300'
-                      : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
-                }`}
-                title="Real-time database status"
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    liveDbStatus === 'mongodb'
-                      ? 'animate-pulse bg-emerald-500'
-                      : liveDbStatus === 'json'
-                        ? 'bg-sky-500'
-                        : 'bg-slate-400'
-                  }`}
-                />
-                {liveDbStatus === 'mongodb' ? 'MongoDB Live' : liveDbStatus === 'json' ? 'API Live' : 'Local Mode'}
-              </span>
-
               <button
                 type="button"
                 onClick={toggleDarkMode}

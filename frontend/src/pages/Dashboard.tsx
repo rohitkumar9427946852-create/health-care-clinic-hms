@@ -6,6 +6,7 @@ import {
   CalendarCheck2,
   CalendarPlus,
   FileText,
+  MapPin,
   MessageSquareHeart,
   Star,
   Stethoscope,
@@ -15,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { NavSection } from '../types';
-import { formatDateReadable, todayIso } from '../utils';
+import { formatDateReadable, getClinicMapUrl, todayIso } from '../utils';
 import { SectionHeader, StatCard, StatusBadge } from '../shared/UI';
 
 interface DashboardViewProps {
@@ -24,20 +25,30 @@ interface DashboardViewProps {
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuickBook }) => {
-  const { currentUser, doctors, appointments, leads, reports, feedback, automationLogs, automationRules } = useHMS();
+  const { currentUser, doctors, appointments, leads, reports, feedback, automationLogs, automationRules, settings } = useHMS();
 
   const today = todayIso();
   const isPatient = currentUser?.role === 'patient';
   const isDoctor = currentUser?.role === 'doctor';
+  const userPhone10 = (currentUser?.phone || '').replace(/\D/g, '').slice(-10);
 
   const visibleAppointments = isPatient
-    ? appointments.filter((a) => a.patientEmail.toLowerCase() === currentUser.email.toLowerCase())
+    ? appointments.filter(
+        (a) =>
+          a.patientId === currentUser.id ||
+          a.patientEmail?.toLowerCase() === currentUser.email.toLowerCase() ||
+          (Boolean(userPhone10) && (a.patientPhone || '').replace(/\D/g, '').endsWith(userPhone10))
+      )
     : isDoctor && currentUser.linkedDoctorId
       ? appointments.filter((a) => a.doctorId === currentUser.linkedDoctorId)
       : appointments;
 
   const visibleReports = isPatient
-    ? reports.filter((r) => r.patientEmail.toLowerCase() === currentUser.email.toLowerCase())
+    ? reports.filter(
+        (r) =>
+          r.patientEmail?.toLowerCase() === currentUser.email.toLowerCase() ||
+          (Boolean(userPhone10) && (r.patientPhone || '').replace(/\D/g, '').endsWith(userPhone10))
+      )
     : reports;
 
   const todayCount = visibleAppointments.filter((a) => a.date === today && a.status !== 'Cancelled').length;
@@ -50,6 +61,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
 
   return (
     <div>
+      {/* Prominent Clinic Brand Header on Dashboard */}
+      <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-brand-200/80 bg-gradient-to-r from-brand-600 to-teal-700 p-5 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-brand-800/60 dark:from-brand-900/90 dark:to-slate-900">
+        <div>
+          <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">
+            {settings.clinicName}
+          </h2>
+          <p className="mt-0.5 text-xs font-medium text-brand-50/90">
+            {settings.tagline} • {settings.workingHours}
+          </p>
+        </div>
+        <a
+          href={getClinicMapUrl(settings.address, settings.mapUrl)}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-semibold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-white/25"
+        >
+          <MapPin className="h-3.5 w-3.5" />
+          {settings.address}
+        </a>
+      </div>
+
       <SectionHeader
         badge={`${currentUser?.role.toUpperCase()} OVERVIEW`}
         title={`Welcome, ${currentUser?.name || 'User'}`}
