@@ -23,6 +23,7 @@ import { useHMS } from '../store/HMSContext';
 import { NavSection } from '../types';
 import { getGreetingName, getInitials } from '../utils';
 import { AutoTab } from '../pages/Automation';
+import { Footer } from './Footer';
 
 interface AppShellProps {
   activeSection: NavSection;
@@ -553,9 +554,12 @@ export const AppShell: React.FC<AppShellProps> = ({
         </header>
 
         {/* Page Container */}
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 pb-8 sm:p-6 lg:p-8">
           {children}
         </main>
+
+        {/* Complete Responsive Clinic Footer */}
+        <Footer onNavigate={onSelect} />
 
         {/* Mobile Bottom Navigation Bar */}
         <nav

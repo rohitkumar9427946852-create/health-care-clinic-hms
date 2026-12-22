@@ -18,6 +18,7 @@ import {
 import { useHMS } from '../store/HMSContext';
 import { UserRole } from '../types';
 import { getClinicMapUrl, isValidPhone10, sanitizePhone10 } from '../utils';
+import { Footer } from '../layout/Footer';
 
 export const LoginPage: React.FC = () => {
   const { login, register, accountExists, resetPassword, settings } = useHMS();
@@ -249,6 +250,8 @@ export const LoginPage: React.FC = () => {
           {settings.address} • Open in Google Maps
         </a>
       </main>
+
+      <Footer minimal />
 
       {/* Clean Login / Register Popup Modal (Centered on Mobile & Desktop) */}
       {modalOpen && (
