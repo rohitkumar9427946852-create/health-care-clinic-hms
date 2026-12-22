@@ -26,7 +26,7 @@ export const LoginPage: React.FC = () => {
   const { login, register, accountExists, resetPassword, settings } = useHMS();
   const [modalOpen, setModalOpen] = useState(true);
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
-  const [loginMethod, setLoginMethod] = useState<'mobile' | 'email'>('mobile');
+  const [loginMethod, setLoginMethod] = useState<'mobile' | 'email'>('email');
   const [showPwd, setShowPwd] = useState(false);
   const [showRegPwd, setShowRegPwd] = useState(false);
   const [showNewPwd, setShowNewPwd] = useState(false);
@@ -511,8 +511,23 @@ export const LoginPage: React.FC = () => {
               )
             ) : mode === 'login' ? (
               <form onSubmit={handleLogin} className="mt-5 space-y-4">
-                {/* Mobile Number vs Email Toggle */}
+                {/* Unique ID / Email vs Mobile Number Toggle */}
                 <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 p-1 dark:border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginMethod('email');
+                      setError('');
+                    }}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
+                      loginMethod === 'email'
+                        ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300'
+                        : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <Mail className="h-3.5 w-3.5" />
+                    Unique ID / Email
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -527,21 +542,6 @@ export const LoginPage: React.FC = () => {
                   >
                     <Phone className="h-3.5 w-3.5" />
                     Mobile Number
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoginMethod('email');
-                      setError('');
-                    }}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
-                      loginMethod === 'email'
-                        ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300'
-                        : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <Mail className="h-3.5 w-3.5" />
-                    Email / Unique ID
                   </button>
                 </div>
 
@@ -584,13 +584,13 @@ export const LoginPage: React.FC = () => {
                 ) : (
                   <div>
                     <label className="label" htmlFor="login-email">
-                      Email Address or Unique ID
+                      Unique ID or Email
                     </label>
                     <input
                       id="login-email"
                       type="text"
                       className="input"
-                      placeholder="Enter Email or ID (e.g., HCC-PT-1234)"
+                      placeholder="Enter Unique ID (e.g., HCC-PT-1234) or Email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required

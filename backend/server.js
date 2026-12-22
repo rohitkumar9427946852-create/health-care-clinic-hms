@@ -156,7 +156,6 @@ if (MONGODB_URI) {
         .filter((u) => u.id === 'usr-admin' || u.role === 'admin')
         .map((u) => ({
           ...u,
-          phone: u.phone || '+91 82698 28203',
           password: hashPassword(u.password || 'password123'),
         }));
       if (adminOnly.length) {

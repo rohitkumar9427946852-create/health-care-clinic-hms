@@ -419,7 +419,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       let found = state.users.find(
         (u) =>
-          u.email.toLowerCase() === cleaned ||
+          (u.email || '').toLowerCase() === cleaned ||
           getUserUniqueId(u).toUpperCase() === cleanedUpper ||
           u.id.toUpperCase() === cleanedUpper
       );
@@ -470,7 +470,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const register = useCallback(
     (data: Omit<UserProfile, 'id' | 'createdAt' | 'lastLoginAt' | 'avatarColor'>) => {
       const cleanedEmail = data.email.trim().toLowerCase();
-      if (state.users.some((u) => u.email.toLowerCase() === cleanedEmail)) {
+      if (cleanedEmail && state.users.some((u) => (u.email || '').toLowerCase() === cleanedEmail)) {
         return {
           ok: false,
           error: 'An account with this email already exists. Please Sign In or use Forgot Password.',
@@ -511,7 +511,8 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const digits = identifier.replace(/\D/g, '');
       const last10 = digits.length >= 10 ? digits.slice(-10) : '';
       return state.users.some((u) => {
-        if (u.email.toLowerCase() === cleaned) return true;
+        if ((u.email || '').toLowerCase() === cleaned) return true;
+        if (getUserUniqueId(u).toLowerCase() === cleaned) return true;
         if (last10) {
           const userDigits = (u.phone || '').replace(/\D/g, '');
           if (userDigits.endsWith(last10)) return true;
@@ -528,7 +529,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const digits = identifier.replace(/\D/g, '');
       const last10 = digits.length >= 10 ? digits.slice(-10) : '';
       const found = state.users.find((u) => {
-        if (u.email.toLowerCase() === cleaned) return true;
+        if ((u.email || '').toLowerCase() === cleaned) return true;
         if (getUserUniqueId(u).toLowerCase() === cleaned) return true;
         if (last10) {
           const userDigits = (u.phone || '').replace(/\D/g, '');
@@ -1252,8 +1253,8 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const existing = state.users.find(
         (u) =>
           u.role === 'patient' &&
-          (u.email.toLowerCase() === email ||
-            (data.email && u.email.toLowerCase() === data.email.trim().toLowerCase()))
+          ((u.email || '').toLowerCase() === email ||
+            (data.email && (u.email || '').toLowerCase() === data.email.trim().toLowerCase()))
       );
       if (existing) return existing;
 

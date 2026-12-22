@@ -10,9 +10,10 @@ export function createModels(mongoose) {
   const userSchema = new mongoose.Schema(
     {
       id: { type: String, required: true, unique: true },
+      uniqueCode: { type: String, sparse: true, unique: true },
       name: { type: String, required: true },
-      email: { type: String, required: true, unique: true, lowercase: true },
-      phone: { type: String, required: true },
+      email: { type: String, sparse: true, unique: true, lowercase: true },
+      phone: { type: String, default: '' },
       password: { type: String, required: true },
       role: { type: String, enum: ['admin', 'doctor', 'patient', 'staff'], default: 'patient' },
       dateOfBirth: String,

@@ -94,7 +94,7 @@ export const ProfileSettingsView: React.FC = () => {
       setPwdMsg('Passwords do not match.');
       return;
     }
-    const res = resetPassword(currentUser.email, newPwd);
+    const res = resetPassword(currentUser.uniqueCode || currentUser.id || currentUser.email, newPwd);
     if (res.ok) {
       setNewPwd('');
       setConfirmPwd('');

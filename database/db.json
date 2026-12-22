@@ -40,7 +40,7 @@
     }
   ],
   "users": [
-    { "id": "usr-admin", "name": "Dr. A.K. Verma", "email": "admin@healthcareclinic.in", "role": "admin", "linkedDoctorId": "doc-1" }
+    { "id": "usr-admin", "uniqueCode": "HCC-ADM-001", "name": "Admin Panel", "role": "admin" }
   ],
   "appointments": [],
   "leads": [],
