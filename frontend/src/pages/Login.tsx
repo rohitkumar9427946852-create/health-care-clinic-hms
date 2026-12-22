@@ -232,17 +232,15 @@ export const LoginPage: React.FC = () => {
         </p>
       </main>
 
-      {/* Clean Login / Register Popup Modal */}
+      {/* Clean Login / Register Popup Modal (Centered on Mobile & Desktop) */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label={mode === 'login' ? 'Sign In' : 'Create Account'}
         >
-          <div className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-5 pb-8 shadow-2xl sm:rounded-2xl sm:p-7 dark:border-slate-800 dark:bg-slate-900">
-            {/* Mobile Drag Handle */}
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200 sm:hidden dark:bg-slate-700" />
+          <div className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-7 dark:border-slate-800 dark:bg-slate-900">
             {/* Close Button */}
             <button
               type="button"
