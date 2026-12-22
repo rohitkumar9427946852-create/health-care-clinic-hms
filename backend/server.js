@@ -273,11 +273,16 @@ const server = http.createServer(async (req, res) => {
 
     // Health
     if (req.method === 'GET' && pathname === '/api/health') {
-      const smsProvider = (process.env.FAST2SMS_API_KEY || '').trim()
-        ? 'fast2sms'
-        : (process.env.TWILIO_ACCOUNT_SID || '').trim()
-          ? 'twilio'
-          : 'none';
+      const hasWa =
+        Boolean((process.env.WHATSAPP_TOKEN || '').trim()) &&
+        Boolean((process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim());
+      const smsProvider = hasWa
+        ? 'whatsapp'
+        : (process.env.FAST2SMS_API_KEY || '').trim()
+          ? 'fast2sms'
+          : (process.env.TWILIO_ACCOUNT_SID || '').trim()
+            ? 'twilio'
+            : 'none';
       return sendJson(res, 200, {
         status: 'ok',
         clinic: 'Health Care Clinic',
@@ -416,10 +421,80 @@ const server = http.createServer(async (req, res) => {
       otpStore.set(found.id, { otp, expiresAt: Date.now() + 5 * 60 * 1000 });
 
       const phone10 = last10(found.phone);
+      const waToken = (process.env.WHATSAPP_TOKEN || '').trim();
+      const waPhoneId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
+      const waTemplate = (process.env.WHATSAPP_OTP_TEMPLATE || '').trim();
       const fast2smsKey = (process.env.FAST2SMS_API_KEY || '').trim();
       const twilioSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
       const twilioToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
       const twilioFrom = (process.env.TWILIO_PHONE_NUMBER || '').trim();
+
+      // 0) Try Meta WhatsApp Cloud API (if configured in Render)
+      if (waToken && waPhoneId) {
+        if (!phone10) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: 'No 10-digit WhatsApp mobile number is linked to this account.',
+          });
+        }
+        try {
+          const waBody = waTemplate
+            ? {
+                messaging_product: 'whatsapp',
+                to: `91${phone10}`,
+                type: 'template',
+                template: {
+                  name: waTemplate,
+                  language: { code: 'en' },
+                  components: [
+                    { type: 'body', parameters: [{ type: 'text', text: otp }] },
+                  ],
+                },
+              }
+            : {
+                messaging_product: 'whatsapp',
+                to: `91${phone10}`,
+                type: 'text',
+                text: {
+                  body: `Your Health Care Clinic password reset OTP is ${otp}. Valid for 5 minutes. Do not share this code.`,
+                },
+              };
+          const waRes = await fetch(`https://graph.facebook.com/v21.0/${waPhoneId}/messages`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${waToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(waBody),
+          });
+          const waData = await waRes.json().catch(() => ({}));
+          if (waRes.ok && waData?.messages?.[0]?.id) {
+            return sendJson(res, 200, {
+              ok: true,
+              smsSent: true,
+              provider: 'whatsapp',
+              expiresInSeconds: 300,
+              maskedPhone: `+91 ••••• ••${phone10.slice(-3)}`,
+            });
+          }
+          const waErr = waData?.error?.message || `HTTP ${waRes.status}`;
+          console.error('WhatsApp OTP rejected:', waErr);
+          if (!fast2smsKey && !twilioSid) {
+            return sendJson(res, 502, {
+              ok: false,
+              error: `WhatsApp OTP failed (${waErr}). Check WHATSAPP_TOKEN / template in Render.`,
+            });
+          }
+        } catch (err) {
+          console.error('WhatsApp OTP error:', err?.message);
+          if (!fast2smsKey && !twilioSid) {
+            return sendJson(res, 502, {
+              ok: false,
+              error: 'Could not reach WhatsApp API right now. Please try again.',
+            });
+          }
+        }
+      }
 
       // 1) Try Fast2SMS (popular Indian SMS gateway)
       if (fast2smsKey && !phone10) {

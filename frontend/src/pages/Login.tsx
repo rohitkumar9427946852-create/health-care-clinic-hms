@@ -10,6 +10,7 @@ import {
   Loader2,
   Mail,
   MapPin,
+  MessageCircle,
   Phone,
   ShieldCheck,
   UserCheck,
@@ -105,7 +106,7 @@ export const LoginPage: React.FC = () => {
         setOtpInput('');
         setForgotStep('verify');
         setSuccessMsg(
-          `6-digit OTP sent via SMS to ${apiRes.maskedPhone || 'your registered mobile number'}. Valid for 5 minutes.`
+          `6-digit OTP sent to ${apiRes.maskedPhone || 'your registered mobile number'} via WhatsApp / SMS. Valid for 5 minutes.`
         );
         return;
       }
@@ -385,6 +386,19 @@ export const LoginPage: React.FC = () => {
                     <KeyRound className="h-4 w-4" />
                     Send Verification Code
                   </button>
+                  <a
+                    href={`https://wa.me/${(settings.whatsappNumber || '918269828203').replace(/\D/g, '').replace(/^(\d{10})$/, '91$1')}?text=${encodeURIComponent(
+                      `Hello ${settings.clinicName}, I forgot my password. Please help verify & reset my account.${
+                        forgotIdentifier.trim() ? `\nID / Mobile / Email: ${forgotIdentifier.trim()}` : ''
+                      }`
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-600/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Get Reset Help on Clinic WhatsApp (Free)
+                  </a>
                   <button
                     type="button"
                     onClick={() => {
