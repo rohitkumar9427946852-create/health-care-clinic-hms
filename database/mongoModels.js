@@ -118,12 +118,18 @@ export function createModels(mongoose) {
   const reportSchema = new mongoose.Schema(
     {
       id: { type: String, required: true, unique: true },
+      patientId: String,
       patientName: { type: String, required: true },
       patientEmail: String,
       patientPhone: String,
       patientAge: Number,
       patientGender: String,
       patientBloodGroup: String,
+      referredBy: String,
+      centre: String,
+      labInCharge: String,
+      symptoms: [String],
+      externalFileUrl: String,
       doctorId: String,
       doctorName: String,
       title: { type: String, required: true },
@@ -135,6 +141,7 @@ export function createModels(mongoose) {
       summary: String,
       metrics: [
         {
+          group: String,
           label: String,
           value: String,
           reference: String,

@@ -132,6 +132,7 @@ export interface LeadRecord {
 export type ReportStatus = 'Normal' | 'Needs Attention' | 'Critical' | 'Pending Review';
 
 export interface ReportMetric {
+  group?: string;
   label: string;
   value: string;
   reference: string;
@@ -140,12 +141,18 @@ export interface ReportMetric {
 
 export interface MedicalReport {
   id: string;
+  patientId?: string;
   patientName: string;
   patientEmail: string;
   patientPhone: string;
   patientAge?: number;
   patientGender?: 'Male' | 'Female' | 'Other';
   patientBloodGroup?: string;
+  referredBy?: string;
+  centre?: string;
+  labInCharge?: string;
+  symptoms?: string[];
+  externalFileUrl?: string;
   doctorId: string;
   doctorName: string;
   title: string;

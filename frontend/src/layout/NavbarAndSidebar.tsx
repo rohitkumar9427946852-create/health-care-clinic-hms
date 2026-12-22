@@ -126,8 +126,9 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
     if (id === 'reports') {
       if (role === 'patient') return { label: 'My Lab Reports', shortLabel: 'My Reports' };
-      if (role === 'doctor') return { label: 'Patient Reports', shortLabel: 'Reports' };
-      return fallback;
+      if (role === 'doctor') return { label: 'Lab Reports', shortLabel: 'Lab Reports' };
+      if (role === 'staff') return { label: 'Lab Reports', shortLabel: 'Lab Reports' };
+      return { label: 'Lab Reports', shortLabel: 'Lab Reports' };
     }
     if (id === 'feedback') {
       if (role === 'doctor') return { label: 'My Patient Reviews', shortLabel: 'My Reviews' };
