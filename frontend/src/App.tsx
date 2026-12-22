@@ -1,30 +1,45 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { HMSProvider, useHMS } from './store/HMSContext';
 import { NavSection } from './types';
 import { LoginPage } from './pages/Login';
 import { AppShell } from './layout/NavbarAndSidebar';
 import { DashboardView } from './pages/Dashboard';
-import { RoleWorkspace } from './pages/RoleWorkspace';
-import { DoctorsView } from './pages/Doctors';
-import { AppointmentsView } from './pages/Appointments';
-import { CRMView } from './pages/LeadsCRM';
-import { ReportsView } from './pages/Reports';
-import { FeedbackView } from './pages/Feedback';
-import { AutomationView, AutoTab } from './pages/Automation';
-import { ProfileSettingsView } from './pages/ProfileSettings';
+import type { AutoTab } from './pages/Automation';
 import { ToastContainer } from './shared/UI';
+
+// Lazy-load secondary pages for faster initial mobile loading (code-splitting)
+const RoleWorkspace = lazy(() => import('./pages/RoleWorkspace').then((m) => ({ default: m.RoleWorkspace })));
+const DoctorsView = lazy(() => import('./pages/Doctors').then((m) => ({ default: m.DoctorsView })));
+const AppointmentsView = lazy(() => import('./pages/Appointments').then((m) => ({ default: m.AppointmentsView })));
+const PrescriptionsView = lazy(() => import('./pages/Prescriptions').then((m) => ({ default: m.PrescriptionsView })));
+const TokenDisplayView = lazy(() => import('./pages/TokenDisplay').then((m) => ({ default: m.TokenDisplayView })));
+const BillingView = lazy(() => import('./pages/Billing').then((m) => ({ default: m.BillingView })));
+const CRMView = lazy(() => import('./pages/LeadsCRM').then((m) => ({ default: m.CRMView })));
+const ReportsView = lazy(() => import('./pages/Reports').then((m) => ({ default: m.ReportsView })));
+const FeedbackView = lazy(() => import('./pages/Feedback').then((m) => ({ default: m.FeedbackView })));
+const AutomationView = lazy(() => import('./pages/Automation').then((m) => ({ default: m.AutomationView })));
+const ProfileSettingsView = lazy(() => import('./pages/ProfileSettings').then((m) => ({ default: m.ProfileSettingsView })));
 
 const VALID_SECTIONS: NavSection[] = [
   'dashboard',
   'workspace',
   'doctors',
   'appointments',
+  'prescriptions',
+  'tokens',
+  'billing',
   'crm',
   'reports',
   'feedback',
   'automation',
   'profile',
 ];
+
+const PageLoader: React.FC = () => (
+  <div className="flex min-h-[260px] items-center justify-center">
+    <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600" />
+  </div>
+);
 
 const PortalRouter: React.FC = () => {
   const { currentUser, toasts, dismissToast } = useHMS();
@@ -33,20 +48,17 @@ const PortalRouter: React.FC = () => {
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [autoTab, setAutoTab] = useState<AutoTab>('simulator');
 
-  // Anchor browser history at #dashboard when user logs in
   useEffect(() => {
     if (!currentUser) return;
     const rawHash = window.location.hash.replace('#', '') as NavSection;
     const initial: NavSection = VALID_SECTIONS.includes(rawHash) ? rawHash : 'dashboard';
     setActiveSection(initial);
-    // Always keep dashboard as base history entry so Back lands on Dashboard last
     window.history.replaceState({ section: 'dashboard' }, '', '#dashboard');
     if (initial !== 'dashboard') {
       window.history.pushState({ section: initial }, '', `#${initial}`);
     }
   }, [currentUser?.id]);
 
-  // Handle browser & phone Back button — always falls back to Dashboard last
   useEffect(() => {
     const onPopState = (ev: PopStateEvent) => {
       if (!currentUser) return;
@@ -96,6 +108,8 @@ const PortalRouter: React.FC = () => {
     );
   }
 
+  const isStaffOrAdmin = currentUser.role === 'admin' || currentUser.role === 'staff';
+
   return (
     <AppShell
       activeSection={activeSection}
@@ -103,35 +117,45 @@ const PortalRouter: React.FC = () => {
       onQuickBook={handleBookDoctor}
       onOpenAutomationTab={handleOpenAutomationTab}
     >
-      {activeSection === 'dashboard' && (
-        <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
-      )}
-      {activeSection === 'workspace' && (
-        <RoleWorkspace onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
-      )}
-      {activeSection === 'doctors' && <DoctorsView onBookDoctor={handleBookDoctor} />}
-      {activeSection === 'appointments' && (
-        <AppointmentsView
-          preselectDoctorId={preselectDoctorId}
-          bookingModalOpen={bookingModalOpen}
-          setBookingModalOpen={setBookingModalOpen}
-        />
-      )}
-      {activeSection === 'crm' &&
-        (currentUser.role === 'patient' || currentUser.role === 'doctor' ? (
+      <Suspense fallback={<PageLoader />}>
+        {activeSection === 'dashboard' && (
           <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
-        ) : (
-          <CRMView />
-        ))}
-      {activeSection === 'reports' && <ReportsView />}
-      {activeSection === 'feedback' && <FeedbackView />}
-      {activeSection === 'automation' &&
-        (currentUser.role === 'patient' || currentUser.role === 'doctor' ? (
-          <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
-        ) : (
-          <AutomationView initialTab={autoTab} />
-        ))}
-      {activeSection === 'profile' && <ProfileSettingsView />}
+        )}
+        {activeSection === 'workspace' && (
+          <RoleWorkspace onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
+        )}
+        {activeSection === 'doctors' && <DoctorsView onBookDoctor={handleBookDoctor} />}
+        {activeSection === 'appointments' && (
+          <AppointmentsView
+            preselectDoctorId={preselectDoctorId}
+            bookingModalOpen={bookingModalOpen}
+            setBookingModalOpen={setBookingModalOpen}
+          />
+        )}
+        {activeSection === 'prescriptions' && <PrescriptionsView />}
+        {activeSection === 'tokens' && <TokenDisplayView />}
+        {activeSection === 'billing' &&
+          (isStaffOrAdmin ? (
+            <BillingView />
+          ) : (
+            <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
+          ))}
+        {activeSection === 'crm' &&
+          (isStaffOrAdmin ? (
+            <CRMView />
+          ) : (
+            <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
+          ))}
+        {activeSection === 'reports' && <ReportsView />}
+        {activeSection === 'feedback' && <FeedbackView />}
+        {activeSection === 'automation' &&
+          (isStaffOrAdmin ? (
+            <AutomationView initialTab={autoTab} />
+          ) : (
+            <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
+          ))}
+        {activeSection === 'profile' && <ProfileSettingsView />}
+      </Suspense>
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </AppShell>
   );

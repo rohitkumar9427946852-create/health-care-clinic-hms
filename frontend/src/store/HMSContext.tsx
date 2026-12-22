@@ -8,12 +8,15 @@ import {
   ClinicSettings,
   Doctor,
   DoctorStatus,
+  ExpenseRecord,
   FeedbackEntry,
+  Invoice,
   LeadRecord,
   LeadStage,
   MedicalReport,
   OTScheduleItem,
   OTStatus,
+  Prescription,
   SalaryRecord,
   UserProfile,
   UserRole,
@@ -54,6 +57,9 @@ interface PersistedState {
   attendance: AttendanceRecord[];
   otSchedule: OTScheduleItem[];
   salaries: SalaryRecord[];
+  prescriptions: Prescription[];
+  invoices: Invoice[];
+  expenses: ExpenseRecord[];
   settings: ClinicSettings;
   darkMode: boolean;
 }
@@ -79,6 +85,9 @@ const defaultPersistedState = (): PersistedState => ({
   attendance: INITIAL_ATTENDANCE,
   otSchedule: INITIAL_OT_SCHEDULE,
   salaries: INITIAL_SALARIES,
+  prescriptions: [],
+  invoices: [],
+  expenses: [],
   settings: INITIAL_CLINIC_SETTINGS,
   darkMode: true,
 });
@@ -103,6 +112,9 @@ function loadState(): PersistedState {
       attendance: Array.isArray(parsed.attendance) && parsed.attendance.length ? parsed.attendance : defaults.attendance,
       otSchedule: Array.isArray(parsed.otSchedule) && parsed.otSchedule.length ? parsed.otSchedule : defaults.otSchedule,
       salaries: Array.isArray(parsed.salaries) && parsed.salaries.length ? parsed.salaries : defaults.salaries,
+      prescriptions: Array.isArray(parsed.prescriptions) ? parsed.prescriptions : [],
+      invoices: Array.isArray(parsed.invoices) ? parsed.invoices : [],
+      expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
     };
   } catch {
     return defaultPersistedState();
@@ -122,6 +134,9 @@ interface HMSContextValue {
   attendance: AttendanceRecord[];
   otSchedule: OTScheduleItem[];
   salaries: SalaryRecord[];
+  prescriptions: Prescription[];
+  invoices: Invoice[];
+  expenses: ExpenseRecord[];
   settings: ClinicSettings;
   darkMode: boolean;
   liveDbStatus: 'mongodb' | 'json' | 'offline';
@@ -129,13 +144,13 @@ interface HMSContextValue {
   notify: (title: string, description?: string, variant?: ToastMessage['variant']) => void;
   dismissToast: (id: string) => void;
   toggleDarkMode: () => void;
-  login: (email: string, password: string, remember?: boolean) => { ok: boolean; error?: string };
+  login: (email: string, password: string, remember?: boolean) => Promise<{ ok: boolean; error?: string }>;
   register: (data: Omit<UserProfile, 'id' | 'createdAt' | 'lastLoginAt' | 'avatarColor'>) => {
     ok: boolean;
     error?: string;
   };
   accountExists: (identifier: string) => boolean;
-  resetPassword: (identifier: string, newPassword: string) => { ok: boolean; error?: string };
+  resetPassword: (identifier: string, newPassword: string, otp?: string) => { ok: boolean; error?: string };
   logout: () => void;
   updateProfile: (updates: Partial<UserProfile>) => void;
   addDoctor: (doctor: Omit<Doctor, 'id' | 'rating' | 'reviewCount' | 'avatarInitials' | 'avatarGradient'>) => void;
@@ -171,6 +186,11 @@ interface HMSContextValue {
   updateOTStatus: (id: string, status: OTStatus) => void;
   updateSalary: (userId: string, updates: Partial<SalaryRecord>) => void;
   markAppointmentPaid: (aptId: string) => void;
+  addPrescription: (rx: Omit<Prescription, 'id'>) => Prescription;
+  markFollowUpSent: (rxId: string) => void;
+  addInvoice: (inv: Omit<Invoice, 'id'>) => Invoice;
+  markInvoicePaid: (invId: string) => void;
+  addExpense: (exp: Omit<ExpenseRecord, 'id'>) => void;
   resetDemoData: () => void;
 }
 
@@ -276,6 +296,15 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               return remote ? { ...local, ...remote } : local;
             })
           : prev.salaries,
+      prescriptions: Array.isArray(data.prescriptions)
+        ? dedupeById(data.prescriptions as Prescription[])
+        : prev.prescriptions,
+      invoices: Array.isArray(data.invoices)
+        ? dedupeById(data.invoices as Invoice[])
+        : prev.invoices,
+      expenses: Array.isArray(data.expenses)
+        ? dedupeById(data.expenses as ExpenseRecord[])
+        : prev.expenses,
     }));
   }, []);
 
@@ -341,13 +370,43 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const login = useCallback(
-    (identifier: string, password: string, remember = true) => {
+    async (identifier: string, password: string, remember = true) => {
+      // 1) Try secure server-side scrypt authentication first
+      const apiRes = await hmsApi.login(identifier, password);
+      if (!apiRes.networkError) {
+        if (!apiRes.ok || !apiRes.user) {
+          return { ok: false, error: apiRes.error || 'Invalid credentials. Please try again.' };
+        }
+        const authed = apiRes.user as UserProfile;
+        const updatedUser: UserProfile = {
+          ...authed,
+          password: '',
+          lastLoginAt: new Date().toISOString(),
+        };
+        setState((prev) => ({
+          ...prev,
+          users: prev.users.some((u) => u.id === updatedUser.id)
+            ? prev.users.map((u) => (u.id === updatedUser.id ? { ...u, ...updatedUser } : u))
+            : [updatedUser, ...prev.users],
+        }));
+        setCurrentUser(updatedUser);
+        if (remember) {
+          localStorage.setItem(SESSION_KEY, updatedUser.id);
+          sessionStorage.removeItem(SESSION_KEY);
+        } else {
+          sessionStorage.setItem(SESSION_KEY, updatedUser.id);
+          localStorage.removeItem(SESSION_KEY);
+        }
+        notify(`Welcome, ${updatedUser.name}`, `Signed in as ${updatedUser.role.toUpperCase()}`, 'success');
+        return { ok: true };
+      }
+
+      // 2) Offline fallback if backend is unreachable
       const cleaned = identifier.trim().toLowerCase();
       const cleanedUpper = identifier.trim().toUpperCase();
       const digits = identifier.replace(/\D/g, '');
       const last10 = digits.length >= 10 && !cleaned.startsWith('hcc-') ? digits.slice(-10) : '';
 
-      // First try exact Unique ID or Email match (always unambiguous!)
       let found = state.users.find(
         (u) =>
           u.email.toLowerCase() === cleaned ||
@@ -355,7 +414,6 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           u.id.toUpperCase() === cleanedUpper
       );
 
-      // If not matched by ID/email, check mobile number — block ambiguous multi-account matches!
       if (!found && last10) {
         const phoneMatches = state.users.filter((u) => {
           const userDigits = (u.phone || '').replace(/\D/g, '');
@@ -460,12 +518,13 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const resetPassword = useCallback(
-    (identifier: string, newPassword: string) => {
+    (identifier: string, newPassword: string, otp?: string) => {
       const cleaned = identifier.trim().toLowerCase();
       const digits = identifier.replace(/\D/g, '');
       const last10 = digits.length >= 10 ? digits.slice(-10) : '';
       const found = state.users.find((u) => {
         if (u.email.toLowerCase() === cleaned) return true;
+        if (getUserUniqueId(u).toLowerCase() === cleaned) return true;
         if (last10) {
           const userDigits = (u.phone || '').replace(/\D/g, '');
           if (userDigits.endsWith(last10)) return true;
@@ -475,7 +534,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!found) {
         return {
           ok: false,
-          error: 'No account found with this mobile number or email.',
+          error: 'No account found with this mobile number, email, or Unique ID.',
         };
       }
       if (newPassword.length < 6) {
@@ -485,7 +544,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         users: prev.users.map((u) => (u.id === found.id ? { ...u, password: newPassword } : u)),
       }));
-      void hmsApi.resetPassword(identifier, newPassword);
+      void hmsApi.resetPassword(identifier, newPassword, otp);
       notify('Password updated', 'Please sign in with your new password.', 'success');
       return { ok: true };
     },
@@ -1109,6 +1168,65 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [notify]
   );
 
+  const addPrescription = useCallback(
+    (rx: Omit<Prescription, 'id'>): Prescription => {
+      const created: Prescription = { ...rx, id: generateId('RX') };
+      setState((prev) => ({ ...prev, prescriptions: [created, ...(prev.prescriptions || [])] }));
+      void hmsApi.createPrescription(created);
+      notify('Prescription saved', `${created.id} created for ${created.patientName}.`, 'success');
+      return created;
+    },
+    [notify]
+  );
+
+  const markFollowUpSent = useCallback(
+    (rxId: string) => {
+      setState((prev) => ({
+        ...prev,
+        prescriptions: (prev.prescriptions || []).map((r) =>
+          r.id === rxId ? { ...r, followUpReminderSent: true } : r
+        ),
+      }));
+      void hmsApi.updatePrescription(rxId, { followUpReminderSent: true });
+    },
+    []
+  );
+
+  const addInvoice = useCallback(
+    (inv: Omit<Invoice, 'id'>): Invoice => {
+      const created: Invoice = { ...inv, id: generateId('INV') };
+      setState((prev) => ({ ...prev, invoices: [created, ...(prev.invoices || [])] }));
+      void hmsApi.createInvoice(created);
+      notify('Invoice generated', `${created.id} • ₹${created.totalAmount} saved.`, 'success');
+      return created;
+    },
+    [notify]
+  );
+
+  const markInvoicePaid = useCallback(
+    (invId: string) => {
+      setState((prev) => ({
+        ...prev,
+        invoices: (prev.invoices || []).map((i) =>
+          i.id === invId ? { ...i, paymentStatus: 'Paid' } : i
+        ),
+      }));
+      void hmsApi.updateInvoice(invId, { paymentStatus: 'Paid' });
+      notify('Invoice marked Paid', `${invId} verified.`, 'success');
+    },
+    [notify]
+  );
+
+  const addExpense = useCallback(
+    (exp: Omit<ExpenseRecord, 'id'>) => {
+      const created: ExpenseRecord = { ...exp, id: generateId('EXP') };
+      setState((prev) => ({ ...prev, expenses: [created, ...(prev.expenses || [])] }));
+      void hmsApi.createExpense(created);
+      notify('Expense logged', `${created.title} (₹${created.amount}) saved.`, 'info');
+    },
+    [notify]
+  );
+
   const resetDemoData = useCallback(() => {
     const fresh = defaultPersistedState();
     setState(fresh);
@@ -1135,6 +1253,9 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         attendance: state.attendance || INITIAL_ATTENDANCE,
         otSchedule: state.otSchedule || INITIAL_OT_SCHEDULE,
         salaries: state.salaries || INITIAL_SALARIES,
+        prescriptions: state.prescriptions || [],
+        invoices: state.invoices || [],
+        expenses: state.expenses || [],
         settings: state.settings,
         darkMode: state.darkMode,
         liveDbStatus,
@@ -1168,6 +1289,11 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateOTStatus,
         updateSalary,
         markAppointmentPaid,
+        addPrescription,
+        markFollowUpSent,
+        addInvoice,
+        markInvoicePaid,
+        addExpense,
         resetDemoData,
       }}
     >

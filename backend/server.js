@@ -8,6 +8,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -88,6 +89,36 @@ function last10(val = '') {
 
 function makeId(prefix) {
   return `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
+}
+
+// Secure built-in scrypt password hashing (zero extra npm dependencies)
+function hashPassword(plain = '') {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(plain), salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+function isHashedPassword(stored = '') {
+  return String(stored).startsWith('scrypt$') && String(stored).split('$').length === 3;
+}
+
+function verifyPassword(plain = '', stored = '') {
+  const s = String(stored || '');
+  if (!isHashedPassword(s)) {
+    return s === String(plain);
+  }
+  const [, salt, originalHex] = s.split('$');
+  const derived = crypto.scryptSync(String(plain), salt, 64);
+  const original = Buffer.from(originalHex, 'hex');
+  if (derived.length !== original.length) return false;
+  return crypto.timingSafeEqual(derived, original);
+}
+
+// In-memory auto-generated OTP store (5-minute TTL)
+const otpStore = new Map();
+
+function generateOtpCode() {
+  return String(crypto.randomInt(100000, 999999));
 }
 
 // Connect to MongoDB Atlas (tries default DNS first, falls back to 8.8.8.8/1.1.1.1 on querySrv errors)
@@ -198,17 +229,27 @@ function parseBody(req) {
 
 function matchUser(users, identifier) {
   const cleaned = String(identifier || '').trim().toLowerCase();
-  const l10 = last10(identifier);
-  return users.find((u) => {
-    if (String(u.email || '').toLowerCase() === cleaned) return true;
-    if (l10 && last10(u.phone) === l10) return true;
-    return false;
-  });
+  const cleanedUpper = String(identifier || '').trim().toUpperCase();
+  const l10 = cleaned.startsWith('hcc-') ? '' : last10(identifier);
+  const exact = users.find(
+    (u) =>
+      String(u.email || '').toLowerCase() === cleaned ||
+      String(u.uniqueCode || '').toUpperCase() === cleanedUpper ||
+      String(u.id || '').toUpperCase() === cleanedUpper
+  );
+  if (exact) return exact;
+  if (l10) {
+    const matches = users.filter((u) => last10(u.phone) === l10);
+    if (matches.length === 1) return matches[0];
+    if (matches.length > 1) return { __ambiguous: true };
+  }
+  return null;
 }
 
 function sanitizeUser(u) {
   if (!u) return null;
   const obj = typeof u.toObject === 'function' ? u.toObject() : { ...u };
+  delete obj.password;
   return obj;
 }
 
@@ -267,6 +308,9 @@ const server = http.createServer(async (req, res) => {
           attendance,
           otSchedule,
           salaries,
+          prescriptions,
+          invoices,
+          expenses,
         ] = await Promise.all([
           models.DoctorModel.find().lean(),
           models.AppointmentModel.find().sort({ createdAt: -1 }).lean(),
@@ -278,6 +322,9 @@ const server = http.createServer(async (req, res) => {
           models.AttendanceModel.find().sort({ date: -1, createdAt: -1 }).lean(),
           models.OTScheduleModel.find().sort({ date: -1, createdAt: -1 }).lean(),
           models.SalaryModel.find().lean(),
+          models.PrescriptionModel.find().sort({ createdAt: -1 }).lean(),
+          models.InvoiceModel.find().sort({ createdAt: -1 }).lean(),
+          models.ExpenseModel.find().sort({ date: -1, createdAt: -1 }).lean(),
         ]);
         return sendJson(res, 200, {
           database: 'mongodb',
@@ -287,10 +334,13 @@ const server = http.createServer(async (req, res) => {
           reports,
           feedback,
           settings: settings || null,
-          users,
+          users: users.map(sanitizeUser),
           attendance,
           otSchedule,
           salaries,
+          prescriptions,
+          invoices,
+          expenses,
         });
       }
       const db = readJsonDb();
@@ -302,10 +352,13 @@ const server = http.createServer(async (req, res) => {
         reports: db.reports || [],
         feedback: db.feedback || [],
         settings: db.settings || null,
-        users: db.users || [],
+        users: (db.users || []).map(sanitizeUser),
         attendance: db.attendance || [],
         otSchedule: db.otSchedule || [],
         salaries: db.salaries || [],
+        prescriptions: db.prescriptions || [],
+        invoices: db.invoices || [],
+        expenses: db.expenses || [],
       });
     }
 
@@ -314,10 +367,79 @@ const server = http.createServer(async (req, res) => {
       const { identifier, password } = await parseBody(req);
       const users = mongoReady ? await models.UserModel.find().lean() : readJsonDb().users || [];
       const found = matchUser(users, identifier);
-      if (!found) return sendJson(res, 404, { ok: false, error: 'No account found with this mobile number or email.' });
-      if (found.password !== password) return sendJson(res, 401, { ok: false, error: 'Incorrect password.' });
+      if (found?.__ambiguous) {
+        return sendJson(res, 409, {
+          ok: false,
+          error:
+            'Multiple accounts share this mobile number. Please sign in using your Email or Unique ID (e.g., HCC-PT-xxxx).',
+        });
+      }
+      if (!found) {
+        return sendJson(res, 404, {
+          ok: false,
+          error: 'No account found with this Unique ID, email, or mobile number.',
+        });
+      }
+      if (!verifyPassword(password, found.password)) {
+        return sendJson(res, 401, { ok: false, error: 'Incorrect password. Please try again.' });
+      }
+      // Seamlessly upgrade legacy plain-text passwords to scrypt hash
+      const upgradeFields = { lastLoginAt: new Date() };
+      if (!isHashedPassword(found.password)) {
+        upgradeFields.password = hashPassword(password);
+      }
       if (mongoReady) {
-        await models.UserModel.updateOne({ id: found.id }, { lastLoginAt: new Date() });
+        await models.UserModel.updateOne({ id: found.id }, upgradeFields);
+      } else if (upgradeFields.password) {
+        const db = readJsonDb();
+        db.users = (db.users || []).map((u) =>
+          u.id === found.id ? { ...u, password: upgradeFields.password } : u
+        );
+        writeJsonDb(db);
+      }
+      return sendJson(res, 200, { ok: true, user: sanitizeUser(found) });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/request-otp') {
+      const { identifier } = await parseBody(req);
+      const users = mongoReady ? await models.UserModel.find().lean() : readJsonDb().users || [];
+      const found = matchUser(users, identifier);
+      if (found?.__ambiguous) {
+        return sendJson(res, 409, {
+          ok: false,
+          error: 'Multiple accounts share this mobile number. Please enter your Email or Unique ID.',
+        });
+      }
+      if (!found) {
+        return sendJson(res, 404, {
+          ok: false,
+          error: 'No account found with this mobile number, email, or Unique ID.',
+        });
+      }
+      const otp = generateOtpCode();
+      otpStore.set(found.id, { otp, expiresAt: Date.now() + 5 * 60 * 1000 });
+      return sendJson(res, 200, {
+        ok: true,
+        otp, // Returned so user can verify immediately until an SMS/WhatsApp provider is configured
+        expiresInSeconds: 300,
+        accountHint: found.email,
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/verify-otp') {
+      const { identifier, otp } = await parseBody(req);
+      const users = mongoReady ? await models.UserModel.find().lean() : readJsonDb().users || [];
+      const found = matchUser(users, identifier);
+      if (!found || found.__ambiguous) {
+        return sendJson(res, 404, { ok: false, error: 'Account not found.' });
+      }
+      const record = otpStore.get(found.id);
+      if (!record || Date.now() > record.expiresAt) {
+        otpStore.delete(found.id);
+        return sendJson(res, 400, { ok: false, error: 'OTP expired. Please generate a new OTP.' });
+      }
+      if (record.otp !== String(otp || '').trim()) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid OTP code. Please check and try again.' });
       }
       return sendJson(res, 200, { ok: true, user: sanitizeUser(found) });
     }
@@ -325,19 +447,19 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/auth/register') {
       const body = await parseBody(req);
       const email = String(body.email || '').trim().toLowerCase();
-      const l10 = last10(body.phone);
       const users = mongoReady ? await models.UserModel.find().lean() : readJsonDb().users || [];
       if (users.some((u) => String(u.email || '').toLowerCase() === email)) {
         return sendJson(res, 409, { ok: false, error: 'An account with this email already exists.' });
       }
-      if (l10 && users.some((u) => last10(u.phone) === l10)) {
-        return sendJson(res, 409, { ok: false, error: 'An account with this mobile number already exists.' });
-      }
       const newUser = {
         ...body,
         id: body.id || makeId('usr'),
+        uniqueCode:
+          body.uniqueCode ||
+          `HCC-${body.role === 'doctor' ? 'DOC' : body.role === 'staff' ? 'STF' : body.role === 'admin' ? 'ADM' : 'PT'}-${Math.floor(1000 + Math.random() * 9000)}`,
         email,
         phone: normalizePhone(body.phone) || body.phone,
+        password: hashPassword(body.password || 'password123'),
         createdAt: new Date().toISOString(),
         lastLoginAt: new Date().toISOString(),
       };
@@ -349,22 +471,32 @@ const server = http.createServer(async (req, res) => {
         writeJsonDb(db);
       }
       broadcast('data_updated', { resource: 'users', action: 'create' });
-      return sendJson(res, 201, { ok: true, user: newUser });
+      return sendJson(res, 201, { ok: true, user: sanitizeUser(newUser) });
     }
 
     if (req.method === 'POST' && pathname === '/api/auth/reset-password') {
-      const { identifier, newPassword } = await parseBody(req);
+      const { identifier, newPassword, otp } = await parseBody(req);
       const users = mongoReady ? await models.UserModel.find().lean() : readJsonDb().users || [];
       const found = matchUser(users, identifier);
-      if (!found) return sendJson(res, 404, { ok: false, error: 'No account found with this mobile number or email.' });
+      if (!found || found.__ambiguous) {
+        return sendJson(res, 404, { ok: false, error: 'No account found with this ID, email, or mobile number.' });
+      }
       if (!newPassword || newPassword.length < 6) {
         return sendJson(res, 400, { ok: false, error: 'Password must be at least 6 characters.' });
       }
+      if (otp) {
+        const record = otpStore.get(found.id);
+        if (!record || Date.now() > record.expiresAt || record.otp !== String(otp).trim()) {
+          return sendJson(res, 400, { ok: false, error: 'Invalid or expired OTP.' });
+        }
+        otpStore.delete(found.id);
+      }
+      const hashed = hashPassword(newPassword);
       if (mongoReady) {
-        await models.UserModel.updateOne({ id: found.id }, { password: newPassword });
+        await models.UserModel.updateOne({ id: found.id }, { password: hashed });
       } else {
         const db = readJsonDb();
-        db.users = db.users.map((u) => (u.id === found.id ? { ...u, password: newPassword } : u));
+        db.users = db.users.map((u) => (u.id === found.id ? { ...u, password: hashed } : u));
         writeJsonDb(db);
       }
       broadcast('data_updated', { resource: 'users', action: 'password_reset' });
@@ -758,6 +890,103 @@ const server = http.createServer(async (req, res) => {
       }
       broadcast('data_updated', { resource: 'salaries', action: 'update' });
       return sendJson(res, 200, updated);
+    }
+
+    // ---------------- PRESCRIPTIONS (Rx) ----------------
+    if (req.method === 'GET' && pathname === '/api/prescriptions') {
+      const data = mongoReady
+        ? await models.PrescriptionModel.find().sort({ createdAt: -1 }).lean()
+        : readJsonDb().prescriptions || [];
+      return sendJson(res, 200, data);
+    }
+
+    if (req.method === 'POST' && pathname === '/api/prescriptions') {
+      const body = await parseBody(req);
+      const entry = { id: body.id || makeId('RX'), ...body, createdAt: new Date().toISOString() };
+      if (mongoReady) await models.PrescriptionModel.create(entry);
+      else {
+        const db = readJsonDb();
+        db.prescriptions = [entry, ...(db.prescriptions || [])];
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'prescriptions', action: 'create' });
+      return sendJson(res, 201, entry);
+    }
+
+    const rxPatch = pathname.match(/^\/api\/prescriptions\/([^/]+)$/);
+    if (req.method === 'PATCH' && rxPatch) {
+      const id = decodeURIComponent(rxPatch[1]);
+      const updates = await parseBody(req);
+      let updated = null;
+      if (mongoReady) {
+        updated = await models.PrescriptionModel.findOneAndUpdate({ id }, updates, { new: true }).lean();
+      } else {
+        const db = readJsonDb();
+        db.prescriptions = (db.prescriptions || []).map((r) => (r.id === id ? (updated = { ...r, ...updates }) : r));
+        writeJsonDb(db);
+      }
+      if (!updated) return sendJson(res, 404, { error: 'Prescription not found' });
+      broadcast('data_updated', { resource: 'prescriptions', action: 'update' });
+      return sendJson(res, 200, updated);
+    }
+
+    // ---------------- BILLING / INVOICES ----------------
+    if (req.method === 'GET' && pathname === '/api/invoices') {
+      const data = mongoReady
+        ? await models.InvoiceModel.find().sort({ createdAt: -1 }).lean()
+        : readJsonDb().invoices || [];
+      return sendJson(res, 200, data);
+    }
+
+    if (req.method === 'POST' && pathname === '/api/invoices') {
+      const body = await parseBody(req);
+      const entry = { id: body.id || makeId('INV'), ...body, createdAt: new Date().toISOString() };
+      if (mongoReady) await models.InvoiceModel.create(entry);
+      else {
+        const db = readJsonDb();
+        db.invoices = [entry, ...(db.invoices || [])];
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'invoices', action: 'create' });
+      return sendJson(res, 201, entry);
+    }
+
+    const invPatch = pathname.match(/^\/api\/invoices\/([^/]+)$/);
+    if (req.method === 'PATCH' && invPatch) {
+      const id = decodeURIComponent(invPatch[1]);
+      const updates = await parseBody(req);
+      let updated = null;
+      if (mongoReady) {
+        updated = await models.InvoiceModel.findOneAndUpdate({ id }, updates, { new: true }).lean();
+      } else {
+        const db = readJsonDb();
+        db.invoices = (db.invoices || []).map((i) => (i.id === id ? (updated = { ...i, ...updates }) : i));
+        writeJsonDb(db);
+      }
+      if (!updated) return sendJson(res, 404, { error: 'Invoice not found' });
+      broadcast('data_updated', { resource: 'invoices', action: 'update' });
+      return sendJson(res, 200, updated);
+    }
+
+    // ---------------- DAILY EXPENSES ----------------
+    if (req.method === 'GET' && pathname === '/api/expenses') {
+      const data = mongoReady
+        ? await models.ExpenseModel.find().sort({ date: -1, createdAt: -1 }).lean()
+        : readJsonDb().expenses || [];
+      return sendJson(res, 200, data);
+    }
+
+    if (req.method === 'POST' && pathname === '/api/expenses') {
+      const body = await parseBody(req);
+      const entry = { id: body.id || makeId('EXP'), ...body, createdAt: new Date().toISOString() };
+      if (mongoReady) await models.ExpenseModel.create(entry);
+      else {
+        const db = readJsonDb();
+        db.expenses = [entry, ...(db.expenses || [])];
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'expenses', action: 'create' });
+      return sendJson(res, 201, entry);
     }
 
     // ---------------- WHATSAPP WEBHOOKS ----------------

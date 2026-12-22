@@ -13,8 +13,11 @@ import {
   Menu,
   MessageSquareHeart,
   Moon,
+  Pill,
+  Receipt,
   Stethoscope,
   Sun,
+  Tv,
   UserCog,
   Users,
   X,
@@ -52,19 +55,28 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'workspace', label: 'My Workspace', shortLabel: 'Workspace', icon: <ClipboardList className="h-[18px] w-[18px]" /> },
       { id: 'doctors', label: 'Doctors Directory', shortLabel: 'Doctors', icon: <Stethoscope className="h-[18px] w-[18px]" /> },
       { id: 'appointments', label: 'Appointments', shortLabel: 'Appointments', icon: <CalendarCheck2 className="h-[18px] w-[18px]" /> },
+      { id: 'tokens', label: 'Live Token Screen', shortLabel: 'Tokens', icon: <Tv className="h-[18px] w-[18px]" /> },
     ],
   },
   {
     group: 'Clinical & CRM',
     items: [
+      { id: 'prescriptions', label: 'Prescriptions (Rx)', shortLabel: 'Rx', icon: <Pill className="h-[18px] w-[18px]" /> },
       {
         id: 'crm',
         label: 'Patients & Leads',
-        shortLabel: 'Leads CRM',
+        shortLabel: 'Leads',
         icon: <Users className="h-[18px] w-[18px]" />,
         roles: ['admin', 'staff'],
       },
-      { id: 'reports', label: 'Online Reports', shortLabel: 'Reports', icon: <FileText className="h-[18px] w-[18px]" /> },
+      { id: 'reports', label: 'Lab Reports', shortLabel: 'Lab Reports', icon: <FileText className="h-[18px] w-[18px]" /> },
+      {
+        id: 'billing',
+        label: 'Billing & Expenses',
+        shortLabel: 'Billing',
+        icon: <Receipt className="h-[18px] w-[18px]" />,
+        roles: ['admin', 'staff'],
+      },
       {
         id: 'feedback',
         label: 'Feedback & Reviews',
@@ -126,9 +138,17 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
     if (id === 'reports') {
       if (role === 'patient') return { label: 'My Lab Reports', shortLabel: 'My Reports' };
-      if (role === 'doctor') return { label: 'Lab Reports', shortLabel: 'Lab Reports' };
-      if (role === 'staff') return { label: 'Lab Reports', shortLabel: 'Lab Reports' };
       return { label: 'Lab Reports', shortLabel: 'Lab Reports' };
+    }
+    if (id === 'prescriptions') {
+      if (role === 'patient') return { label: 'My Prescriptions', shortLabel: 'My Rx' };
+      return { label: 'Prescriptions (Rx)', shortLabel: 'Rx' };
+    }
+    if (id === 'tokens') {
+      return { label: 'Live Token Screen', shortLabel: 'Tokens' };
+    }
+    if (id === 'billing') {
+      return { label: 'Billing & Expenses', shortLabel: 'Billing' };
     }
     if (id === 'feedback') {
       if (role === 'doctor') return { label: 'My Patient Reviews', shortLabel: 'My Reviews' };
@@ -227,6 +247,18 @@ export const AppShell: React.FC<AppShellProps> = ({
           { label: 'All Appointments', sub: 'Queue & calendar sync', onClick: () => onSelect('appointments') },
           { label: 'Book New Slot', sub: 'Syncs with Google Calendar', onClick: () => onQuickBook() },
           { label: 'Reminder Templates', sub: '24h, 2h & follow-up', onClick: () => onOpenAutomationTab('templates') },
+        ];
+      case 'prescriptions':
+        return [
+          { label: 'Digital Rx List', sub: 'View & print B&W Rx', onClick: () => onSelect('prescriptions') },
+          { label: 'Follow-Ups Due', sub: '7-day recall reminders', onClick: () => onSelect('prescriptions') },
+        ];
+      case 'tokens':
+        return [{ label: 'Waiting Lounge Board', sub: 'TV Fullscreen mode', onClick: () => onSelect('tokens') }];
+      case 'billing':
+        return [
+          { label: 'OPD / Lab Invoices', sub: 'Create & print bills', onClick: () => onSelect('billing') },
+          { label: 'Daily Expenses', sub: 'Net profit ledger', onClick: () => onSelect('billing') },
         ];
       case 'crm':
         return [
@@ -491,7 +523,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       onSelect(item.id);
                       setHoveredNav(null);
                     }}
-                    className={`relative flex h-full items-center gap-1 whitespace-nowrap px-2.5 text-[12.5px] transition-colors ${
+                    className={`relative flex h-full items-center gap-0.5 whitespace-nowrap px-2 text-[12px] transition-colors ${
                       active
                         ? 'font-semibold text-brand-700 dark:text-brand-300'
                         : 'font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'

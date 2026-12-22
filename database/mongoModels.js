@@ -246,6 +246,79 @@ export function createModels(mongoose) {
     { timestamps: true }
   );
 
+  const prescriptionSchema = new mongoose.Schema(
+    {
+      id: { type: String, required: true, unique: true },
+      patientId: String,
+      patientName: { type: String, required: true },
+      patientPhone: String,
+      patientEmail: String,
+      patientAge: Number,
+      patientGender: String,
+      patientBloodGroup: String,
+      patientAllergies: String,
+      doctorId: { type: String, required: true },
+      doctorName: String,
+      date: { type: String, required: true },
+      chiefComplaints: [String],
+      diagnosis: String,
+      vitals: String,
+      medicines: [
+        {
+          name: String,
+          dosage: String,
+          timing: String,
+          food: String,
+          duration: String,
+        },
+      ],
+      advice: String,
+      nextFollowUpDate: String,
+      followUpReminderSent: { type: Boolean, default: false },
+    },
+    { timestamps: true }
+  );
+
+  const invoiceSchema = new mongoose.Schema(
+    {
+      id: { type: String, required: true, unique: true },
+      patientId: String,
+      patientName: { type: String, required: true },
+      patientPhone: String,
+      doctorId: String,
+      doctorName: String,
+      date: { type: String, required: true },
+      items: [
+        {
+          label: String,
+          category: String,
+          qty: Number,
+          rate: Number,
+        },
+      ],
+      discount: { type: Number, default: 0 },
+      totalAmount: { type: Number, default: 0 },
+      paymentMode: { type: String, default: 'Cash' },
+      paymentStatus: { type: String, default: 'Paid' },
+      paymentRef: String,
+      notes: String,
+    },
+    { timestamps: true }
+  );
+
+  const expenseSchema = new mongoose.Schema(
+    {
+      id: { type: String, required: true, unique: true },
+      date: { type: String, required: true },
+      title: { type: String, required: true },
+      category: { type: String, default: 'Clinic Supplies' },
+      amount: { type: Number, required: true },
+      paymentMode: { type: String, default: 'Cash' },
+      notes: String,
+    },
+    { timestamps: true }
+  );
+
   return {
     UserModel: mongoose.models.User || mongoose.model('User', userSchema),
     DoctorModel: mongoose.models.Doctor || mongoose.model('Doctor', doctorSchema),
@@ -259,5 +332,9 @@ export function createModels(mongoose) {
     AttendanceModel: mongoose.models.Attendance || mongoose.model('Attendance', attendanceSchema),
     OTScheduleModel: mongoose.models.OTSchedule || mongoose.model('OTSchedule', otScheduleSchema),
     SalaryModel: mongoose.models.Salary || mongoose.model('Salary', salarySchema),
+    PrescriptionModel:
+      mongoose.models.Prescription || mongoose.model('Prescription', prescriptionSchema),
+    InvoiceModel: mongoose.models.Invoice || mongoose.model('Invoice', invoiceSchema),
+    ExpenseModel: mongoose.models.Expense || mongoose.model('Expense', expenseSchema),
   };
 }

@@ -36,15 +36,42 @@ export const hmsApi = {
       attendance?: unknown[];
       otSchedule?: unknown[];
       salaries?: unknown[];
+      prescriptions?: unknown[];
+      invoices?: unknown[];
+      expenses?: unknown[];
     }>('/bootstrap'),
+
+  login: (identifier: string, password: string) =>
+    fetch(`${API_URL}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier, password }),
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as { ok?: boolean; user?: unknown; error?: string };
+        return { ok: Boolean(res.ok && data.ok), user: data.user, error: data.error, networkError: false };
+      })
+      .catch(() => ({ ok: false, user: undefined, error: undefined, networkError: true })),
+
+  requestOtp: (identifier: string) =>
+    fetch(`${API_URL}/auth/request-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier }),
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as { ok?: boolean; otp?: string; error?: string };
+        return { ok: Boolean(res.ok && data.ok), otp: data.otp, error: data.error, networkError: false };
+      })
+      .catch(() => ({ ok: false, otp: undefined, error: undefined, networkError: true })),
 
   registerUser: (user: unknown) =>
     request('/auth/register', { method: 'POST', body: JSON.stringify(user) }),
 
-  resetPassword: (identifier: string, newPassword: string) =>
+  resetPassword: (identifier: string, newPassword: string, otp?: string) =>
     request('/auth/reset-password', {
       method: 'POST',
-      body: JSON.stringify({ identifier, newPassword }),
+      body: JSON.stringify({ identifier, newPassword, otp }),
     }),
 
   updateUser: (id: string, updates: unknown) =>
@@ -106,6 +133,27 @@ export const hmsApi = {
       method: 'PATCH',
       body: JSON.stringify(updates),
     }),
+
+  createPrescription: (rx: unknown) =>
+    request('/prescriptions', { method: 'POST', body: JSON.stringify(rx) }),
+
+  updatePrescription: (id: string, updates: unknown) =>
+    request(`/prescriptions/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    }),
+
+  createInvoice: (inv: unknown) =>
+    request('/invoices', { method: 'POST', body: JSON.stringify(inv) }),
+
+  updateInvoice: (id: string, updates: unknown) =>
+    request(`/invoices/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    }),
+
+  createExpense: (exp: unknown) =>
+    request('/expenses', { method: 'POST', body: JSON.stringify(exp) }),
 
   subscribeLive: (onUpdate: (resource?: string) => void, onStatus?: (connected: boolean, mode?: string) => void) => {
     let source: EventSource | null = null;

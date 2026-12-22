@@ -5,6 +5,9 @@ export type NavSection =
   | 'workspace'
   | 'doctors'
   | 'appointments'
+  | 'prescriptions'
+  | 'tokens'
+  | 'billing'
   | 'crm'
   | 'reports'
   | 'feedback'
@@ -268,4 +271,68 @@ export interface SalaryRecord {
   deductions: number;
   paymentStatus: 'Pending' | 'Paid';
   lastPaidDate?: string;
+}
+
+export interface PrescriptionMedicine {
+  name: string;
+  dosage: string;
+  timing: string; // e.g., "1-0-1"
+  food: string; // e.g., "After Food"
+  duration: string; // e.g., "5 Days"
+}
+
+export interface Prescription {
+  id: string;
+  patientId?: string;
+  patientName: string;
+  patientPhone: string;
+  patientEmail?: string;
+  patientAge?: number;
+  patientGender?: 'Male' | 'Female' | 'Other';
+  patientBloodGroup?: string;
+  patientAllergies?: string;
+  doctorId: string;
+  doctorName: string;
+  date: string;
+  chiefComplaints?: string[];
+  diagnosis?: string;
+  vitals?: string;
+  medicines: PrescriptionMedicine[];
+  advice?: string;
+  nextFollowUpDate?: string;
+  followUpReminderSent?: boolean;
+}
+
+export interface InvoiceItem {
+  label: string;
+  category: 'OPD' | 'Lab Test' | 'Therapy / OT' | 'Medicine' | 'Other';
+  qty: number;
+  rate: number;
+}
+
+export interface Invoice {
+  id: string;
+  patientId?: string;
+  patientName: string;
+  patientPhone?: string;
+  doctorId?: string;
+  doctorName?: string;
+  date: string;
+  items: InvoiceItem[];
+  discount: number;
+  totalAmount: number;
+  paymentMode: 'Cash' | 'Online (UPI)' | 'Card';
+  paymentStatus: 'Paid' | 'Pending';
+  paymentRef?: string;
+  notes?: string;
+}
+
+export interface ExpenseRecord {
+  id: string;
+  date: string;
+  title: string;
+  category: 'Rent & Utilities' | 'Lab Supplies' | 'Medicines' | 'Staff / Tea' | 'Maintenance' | 'Other';
+  amount: number;
+  paymentMode: 'Cash' | 'Online (UPI)' | 'Bank';
+  notes?: string;
 }

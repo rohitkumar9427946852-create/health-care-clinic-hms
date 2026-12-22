@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
+import { hmsApi } from '../store/api';
 import { UserRole } from '../types';
 import { getClinicMapUrl, isValidPhone10, sanitizePhone10 } from '../utils';
 import { Footer } from '../layout/Footer';
@@ -83,13 +84,25 @@ export const LoginPage: React.FC = () => {
     setSuccessMsg('');
   };
 
-  const handleRequestOtp = (e: React.FormEvent) => {
+  const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSuccessMsg('');
     const id = forgotIdentifier.trim();
     if (!id) {
-      setError('Please enter your registered mobile number or email.');
+      setError('Please enter your registered mobile number, email, or Unique ID.');
+      return;
+    }
+    const apiRes = await hmsApi.requestOtp(id);
+    if (!apiRes.networkError) {
+      if (!apiRes.ok || !apiRes.otp) {
+        setError(apiRes.error || 'Could not generate OTP.');
+        return;
+      }
+      setGeneratedOtp(apiRes.otp);
+      setOtpInput(apiRes.otp); // Auto-fill server-generated OTP for quick testing
+      setForgotStep('verify');
+      setSuccessMsg(`Auto-generated 6-digit OTP: ${apiRes.otp} (valid for 5 mins)`);
       return;
     }
     if (!accountExists(id)) {
@@ -98,8 +111,9 @@ export const LoginPage: React.FC = () => {
     }
     const code = String(Math.floor(100000 + Math.random() * 900000));
     setGeneratedOtp(code);
+    setOtpInput(code);
     setForgotStep('verify');
-    setSuccessMsg(`Verification code sent! (Test OTP: ${code})`);
+    setSuccessMsg(`Auto-generated 6-digit OTP: ${code}`);
   };
 
   const handleResetPassword = (e: React.FormEvent) => {
@@ -117,7 +131,7 @@ export const LoginPage: React.FC = () => {
       setError('Passwords do not match.');
       return;
     }
-    const res = resetPassword(forgotIdentifier, newPassword);
+    const res = resetPassword(forgotIdentifier, newPassword, otpInput.trim());
     if (!res.ok) {
       setError(res.error || 'Could not reset password.');
       return;
@@ -128,7 +142,7 @@ export const LoginPage: React.FC = () => {
     setSuccessMsg('Password reset successful! Please sign in with your new password.');
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     const identifier = loginMethod === 'mobile' ? phoneLogin : email;
@@ -136,7 +150,7 @@ export const LoginPage: React.FC = () => {
       setError('Please enter an exact 10-digit mobile number.');
       return;
     }
-    const res = login(identifier, password, remember);
+    const res = await login(identifier, password, remember);
     if (!res.ok) setError(res.error || 'Invalid credentials. Please try again.');
   };
 
