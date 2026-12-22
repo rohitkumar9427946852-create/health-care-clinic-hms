@@ -60,19 +60,57 @@ export const hmsApi = {
       body: JSON.stringify({ identifier }),
     })
       .then(async (res) => {
-        const data = (await res.json()) as { ok?: boolean; otp?: string; error?: string };
-        return { ok: Boolean(res.ok && data.ok), otp: data.otp, error: data.error, networkError: false };
+        const data = (await res.json()) as {
+          ok?: boolean;
+          smsSent?: boolean;
+          otp?: string;
+          maskedPhone?: string;
+          error?: string;
+        };
+        return {
+          ok: Boolean(res.ok && data.ok),
+          smsSent: Boolean(data.smsSent),
+          otp: data.otp,
+          maskedPhone: data.maskedPhone,
+          error: data.error,
+          networkError: false,
+        };
       })
-      .catch(() => ({ ok: false, otp: undefined, error: undefined, networkError: true })),
+      .catch(() => ({
+        ok: false,
+        smsSent: false,
+        otp: undefined,
+        maskedPhone: undefined,
+        error: undefined,
+        networkError: true,
+      })),
+
+  verifyOtp: (identifier: string, otp: string) =>
+    fetch(`${API_URL}/auth/verify-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier, otp }),
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as { ok?: boolean; error?: string };
+        return { ok: Boolean(res.ok && data.ok), error: data.error, networkError: false };
+      })
+      .catch(() => ({ ok: false, error: undefined, networkError: true })),
 
   registerUser: (user: unknown) =>
     request('/auth/register', { method: 'POST', body: JSON.stringify(user) }),
 
   resetPassword: (identifier: string, newPassword: string, otp?: string) =>
-    request('/auth/reset-password', {
+    fetch(`${API_URL}/auth/reset-password`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier, newPassword, otp }),
-    }),
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as { ok?: boolean; error?: string };
+        return { ok: Boolean(res.ok && data.ok), error: data.error, networkError: false };
+      })
+      .catch(() => ({ ok: false, error: undefined, networkError: true })),
 
   updateUser: (id: string, updates: unknown) =>
     request(`/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(updates) }),

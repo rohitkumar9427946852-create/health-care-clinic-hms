@@ -418,11 +418,81 @@ const server = http.createServer(async (req, res) => {
       }
       const otp = generateOtpCode();
       otpStore.set(found.id, { otp, expiresAt: Date.now() + 5 * 60 * 1000 });
+
+      const phone10 = last10(found.phone);
+      const fast2smsKey = (process.env.FAST2SMS_API_KEY || '').trim();
+      const twilioSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
+      const twilioToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+      const twilioFrom = (process.env.TWILIO_PHONE_NUMBER || '').trim();
+
+      // 1) Try Fast2SMS (popular Indian SMS gateway)
+      if (fast2smsKey && phone10) {
+        try {
+          const smsRes = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+            method: 'POST',
+            headers: {
+              authorization: fast2smsKey,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              route: 'otp',
+              variables_values: otp,
+              numbers: phone10,
+            }),
+          });
+          if (smsRes.ok) {
+            return sendJson(res, 200, {
+              ok: true,
+              smsSent: true,
+              expiresInSeconds: 300,
+              maskedPhone: `+91 ••••• ••${phone10.slice(-3)}`,
+            });
+          }
+        } catch (smsErr) {
+          console.error('Fast2SMS error:', smsErr?.message);
+        }
+      }
+
+      // 2) Try Twilio SMS (global SMS gateway)
+      if (twilioSid && twilioToken && twilioFrom && phone10) {
+        try {
+          const bodyParams = new URLSearchParams({
+            To: `+91${phone10}`,
+            From: twilioFrom,
+            Body: `Your Health Care Clinic password reset OTP is ${otp}. Valid for 5 minutes. Do not share this code.`,
+          });
+          const auth = Buffer.from(`${twilioSid}:${twilioToken}`).toString('base64');
+          const twRes = await fetch(
+            `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`,
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Basic ${auth}`,
+                'Content-Type': 'application/x-www-form-urlencoded',
+              },
+              body: bodyParams.toString(),
+            }
+          );
+          if (twRes.ok) {
+            return sendJson(res, 200, {
+              ok: true,
+              smsSent: true,
+              expiresInSeconds: 300,
+              maskedPhone: `+91 ••••• ••${phone10.slice(-3)}`,
+            });
+          }
+        } catch (twErr) {
+          console.error('Twilio error:', twErr?.message);
+        }
+      }
+
+      // Fallback ONLY when no SMS provider env key is configured yet
       return sendJson(res, 200, {
         ok: true,
-        otp, // Returned so user can verify immediately until an SMS/WhatsApp provider is configured
+        smsSent: false,
+        otp,
         expiresInSeconds: 300,
-        accountHint: found.email,
+        maskedPhone: phone10 ? `+91 ••••• ••${phone10.slice(-3)}` : '',
       });
     }
 

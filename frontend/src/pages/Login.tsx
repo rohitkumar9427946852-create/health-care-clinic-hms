@@ -95,15 +95,29 @@ export const LoginPage: React.FC = () => {
     }
     const apiRes = await hmsApi.requestOtp(id);
     if (!apiRes.networkError) {
-      if (!apiRes.ok || !apiRes.otp) {
+      if (!apiRes.ok) {
         setError(apiRes.error || 'Could not generate OTP.');
         return;
       }
-      setGeneratedOtp(apiRes.otp);
-      setOtpInput(apiRes.otp); // Auto-fill server-generated OTP for quick testing
-      setForgotStep('verify');
-      setSuccessMsg(`Auto-generated 6-digit OTP: ${apiRes.otp} (valid for 5 mins)`);
-      return;
+      if (apiRes.smsSent) {
+        // Real SMS sent to user's phone — NEVER expose or auto-fill OTP on screen!
+        setGeneratedOtp('__SERVER_SMS__');
+        setOtpInput('');
+        setForgotStep('verify');
+        setSuccessMsg(
+          `6-digit OTP sent via SMS to ${apiRes.maskedPhone || 'your registered mobile number'}. Valid for 5 minutes.`
+        );
+        return;
+      }
+      if (apiRes.otp) {
+        setGeneratedOtp(apiRes.otp);
+        setOtpInput('');
+        setForgotStep('verify');
+        setSuccessMsg(
+          `SMS gateway not configured yet — Test OTP: ${apiRes.otp} (add FAST2SMS_API_KEY in Render for real SMS).`
+        );
+        return;
+      }
     }
     if (!accountExists(id)) {
       setError('No account found with this mobile number or email.');
@@ -111,16 +125,16 @@ export const LoginPage: React.FC = () => {
     }
     const code = String(Math.floor(100000 + Math.random() * 900000));
     setGeneratedOtp(code);
-    setOtpInput(code);
+    setOtpInput('');
     setForgotStep('verify');
-    setSuccessMsg(`Auto-generated 6-digit OTP: ${code}`);
+    setSuccessMsg(`SMS gateway not configured yet — Test OTP: ${code}`);
   };
 
-  const handleResetPassword = (e: React.FormEvent) => {
+  const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (otpInput.trim() !== generatedOtp) {
-      setError('Invalid verification code. Please check and try again.');
+    if (otpInput.trim().length !== 6) {
+      setError('Please enter the 6-digit OTP code.');
       return;
     }
     if (newPassword.length < 6) {
@@ -131,10 +145,22 @@ export const LoginPage: React.FC = () => {
       setError('Passwords do not match.');
       return;
     }
-    const res = resetPassword(forgotIdentifier, newPassword, otpInput.trim());
-    if (!res.ok) {
-      setError(res.error || 'Could not reset password.');
-      return;
+    if (generatedOtp === '__SERVER_SMS__') {
+      const apiReset = await hmsApi.resetPassword(forgotIdentifier, newPassword, otpInput.trim());
+      if (!apiReset.ok) {
+        setError(apiReset.error || 'Invalid or expired OTP.');
+        return;
+      }
+    } else {
+      if (otpInput.trim() !== generatedOtp) {
+        setError('Invalid verification code. Please check and try again.');
+        return;
+      }
+      const res = resetPassword(forgotIdentifier, newPassword, otpInput.trim());
+      if (!res.ok) {
+        setError(res.error || 'Could not reset password.');
+        return;
+      }
     }
     setMode('login');
     setPassword('');
