@@ -470,29 +470,24 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const register = useCallback(
     (data: Omit<UserProfile, 'id' | 'createdAt' | 'lastLoginAt' | 'avatarColor'>) => {
       const cleanedEmail = data.email.trim().toLowerCase();
-      const digits = (data.phone || '').replace(/\D/g, '');
-      const l10 = digits.length >= 10 ? digits.slice(-10) : '';
       if (state.users.some((u) => u.email.toLowerCase() === cleanedEmail)) {
         return {
           ok: false,
           error: 'An account with this email already exists. Please Sign In or use Forgot Password.',
         };
       }
-      if (l10 && state.users.some((u) => (u.phone || '').replace(/\D/g, '').endsWith(l10))) {
-        return {
-          ok: false,
-          error: 'An account with this mobile number already exists. Please Sign In or use Forgot Password.',
-        };
-      }
+      const safeRole: UserRole =
+        data.role === 'doctor' || data.role === 'staff' ? data.role : 'patient';
       const newUser: UserProfile = {
         ...data,
+        role: safeRole,
         email: cleanedEmail,
         phone: normalizePhoneE164(data.phone) || data.phone,
         id: generateId('usr'),
         uniqueCode: `HCC-${
-          data.role === 'doctor' ? 'DOC' : data.role === 'staff' ? 'STF' : data.role === 'admin' ? 'ADM' : 'PT'
+          safeRole === 'doctor' ? 'DOC' : safeRole === 'staff' ? 'STF' : 'PT'
         }-${Math.floor(1000 + Math.random() * 9000)}`,
-        avatarColor: ROLE_COLORS[data.role],
+        avatarColor: ROLE_COLORS[safeRole],
         createdAt: todayIso(),
         lastLoginAt: new Date().toISOString(),
       };

@@ -152,26 +152,17 @@ if (MONGODB_URI) {
       console.log('🌱 Seeded clinic settings into MongoDB.');
     }
     if ((await models.UserModel.countDocuments()) === 0 && seed.users?.length) {
-      const seededUsers = seed.users.map((u) => ({
-        ...u,
-        phone: u.phone || (u.role === 'admin' ? '+91 82698 28203' : '+91 88715 31901'),
-        password: u.password || 'password123',
-      }));
-      await models.UserModel.insertMany(seededUsers);
-      console.log(`🌱 Seeded ${seededUsers.length} users into MongoDB.`);
-    } else if (!(await models.UserModel.exists({ id: 'usr-doc-santosh' }))) {
-      await models.UserModel.create({
-        id: 'usr-doc-santosh',
-        name: 'Dr. Santosh Verma',
-        email: 'santosh@healthcareclinic.in',
-        phone: '+91 82698 28203',
-        password: 'password123',
-        role: 'doctor',
-        avatarColor: 'bg-indigo-600',
-        specialization: 'Consultant Doctor',
-        linkedDoctorId: 'doc-3',
-      });
-      console.log('🌱 Added Dr. Santosh Verma login account to MongoDB.');
+      const adminOnly = seed.users
+        .filter((u) => u.id === 'usr-admin' || u.role === 'admin')
+        .map((u) => ({
+          ...u,
+          phone: u.phone || '+91 82698 28203',
+          password: hashPassword(u.password || 'password123'),
+        }));
+      if (adminOnly.length) {
+        await models.UserModel.insertMany(adminOnly);
+        console.log('🌱 Seeded default Admin account into MongoDB.');
+      }
     }
   } catch (err) {
     mongoError = err?.message || 'Unknown MongoDB error';
@@ -521,12 +512,14 @@ const server = http.createServer(async (req, res) => {
       if (users.some((u) => String(u.email || '').toLowerCase() === email)) {
         return sendJson(res, 409, { ok: false, error: 'An account with this email already exists.' });
       }
+      const safeRole = ['patient', 'doctor', 'staff'].includes(body.role) ? body.role : 'patient';
       const newUser = {
         ...body,
+        role: safeRole,
         id: body.id || makeId('usr'),
         uniqueCode:
           body.uniqueCode ||
-          `HCC-${body.role === 'doctor' ? 'DOC' : body.role === 'staff' ? 'STF' : body.role === 'admin' ? 'ADM' : 'PT'}-${Math.floor(1000 + Math.random() * 9000)}`,
+          `HCC-${safeRole === 'doctor' ? 'DOC' : safeRole === 'staff' ? 'STF' : 'PT'}-${Math.floor(1000 + Math.random() * 9000)}`,
         email,
         phone: normalizePhone(body.phone) || body.phone,
         password: hashPassword(body.password || 'password123'),

@@ -641,8 +641,8 @@ export const LoginPage: React.FC = () => {
               <form onSubmit={handleSignup} className="mt-5 space-y-3.5">
                 <div>
                   <label className="label">Account Type</label>
-                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                    {(['patient', 'doctor', 'staff', 'admin'] as UserRole[]).map((r) => (
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(['patient', 'doctor', 'staff'] as UserRole[]).map((r) => (
                       <button
                         key={r}
                         type="button"
