@@ -184,6 +184,57 @@ export function createModels(mongoose) {
     { timestamps: true }
   );
 
+  const attendanceSchema = new mongoose.Schema(
+    {
+      id: { type: String, required: true, unique: true },
+      userId: { type: String, required: true },
+      userName: String,
+      role: { type: String, enum: ['doctor', 'staff'], default: 'staff' },
+      date: { type: String, required: true },
+      shift: String,
+      checkIn: String,
+      checkOut: String,
+      hoursWorked: { type: Number, default: 0 },
+      status: { type: String, default: 'Present' },
+      notes: String,
+    },
+    { timestamps: true }
+  );
+
+  const otScheduleSchema = new mongoose.Schema(
+    {
+      id: { type: String, required: true, unique: true },
+      patientName: { type: String, required: true },
+      patientPhone: String,
+      doctorId: { type: String, required: true },
+      doctorName: String,
+      procedure: { type: String, required: true },
+      room: String,
+      date: { type: String, required: true },
+      time: String,
+      duration: String,
+      status: { type: String, default: 'Scheduled' },
+      notes: String,
+    },
+    { timestamps: true }
+  );
+
+  const salarySchema = new mongoose.Schema(
+    {
+      userId: { type: String, required: true, unique: true },
+      name: String,
+      role: { type: String, enum: ['doctor', 'staff'], default: 'staff' },
+      title: String,
+      baseSalary: { type: Number, default: 0 },
+      consultationSharePct: { type: Number, default: 0 },
+      bonus: { type: Number, default: 0 },
+      deductions: { type: Number, default: 0 },
+      paymentStatus: { type: String, default: 'Pending' },
+      lastPaidDate: String,
+    },
+    { timestamps: true }
+  );
+
   return {
     UserModel: mongoose.models.User || mongoose.model('User', userSchema),
     DoctorModel: mongoose.models.Doctor || mongoose.model('Doctor', doctorSchema),
@@ -194,5 +245,8 @@ export function createModels(mongoose) {
     FeedbackModel: mongoose.models.Feedback || mongoose.model('Feedback', feedbackSchema),
     ClinicSettingsModel:
       mongoose.models.ClinicSettings || mongoose.model('ClinicSettings', clinicSettingsSchema),
+    AttendanceModel: mongoose.models.Attendance || mongoose.model('Attendance', attendanceSchema),
+    OTScheduleModel: mongoose.models.OTSchedule || mongoose.model('OTSchedule', otScheduleSchema),
+    SalaryModel: mongoose.models.Salary || mongoose.model('Salary', salarySchema),
   };
 }

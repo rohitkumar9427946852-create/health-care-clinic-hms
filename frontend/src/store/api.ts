@@ -33,6 +33,9 @@ export const hmsApi = {
       feedback: unknown[];
       settings: Record<string, unknown> | null;
       users: unknown[];
+      attendance?: unknown[];
+      otSchedule?: unknown[];
+      salaries?: unknown[];
     }>('/bootstrap'),
 
   registerUser: (user: unknown) =>
@@ -79,6 +82,30 @@ export const hmsApi = {
 
   updateSettings: (updates: unknown) =>
     request('/settings', { method: 'PATCH', body: JSON.stringify(updates) }),
+
+  upsertAttendance: (entry: unknown) =>
+    request('/attendance', { method: 'POST', body: JSON.stringify(entry) }),
+
+  updateAttendance: (id: string, updates: unknown) =>
+    request(`/attendance/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    }),
+
+  createOT: (item: unknown) =>
+    request('/ot-schedule', { method: 'POST', body: JSON.stringify(item) }),
+
+  updateOT: (id: string, updates: unknown) =>
+    request(`/ot-schedule/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    }),
+
+  updateSalary: (userId: string, updates: unknown) =>
+    request(`/salaries/${encodeURIComponent(userId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    }),
 
   subscribeLive: (onUpdate: (resource?: string) => void, onStatus?: (connected: boolean, mode?: string) => void) => {
     let source: EventSource | null = null;

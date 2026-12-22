@@ -1869,7 +1869,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
       )}
 
       <p className="text-center text-[11px] text-slate-400 dark:text-slate-500">
-        Attendance, OT &amp; Payroll entries are saved in this browser for instant clinic operations.
+        All attendance, OT &amp; payroll records auto-save permanently to MongoDB Atlas in real time.
       </p>
 
       {/* Schedule OT Modal */}

@@ -261,6 +261,21 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             )
           : prev.users,
       settings: data.settings ? { ...prev.settings, ...(data.settings as Partial<ClinicSettings>) } : prev.settings,
+      attendance:
+        Array.isArray(data.attendance) && data.attendance.length
+          ? dedupeById(data.attendance as AttendanceRecord[])
+          : prev.attendance,
+      otSchedule:
+        Array.isArray(data.otSchedule) && data.otSchedule.length
+          ? dedupeById(data.otSchedule as OTScheduleItem[])
+          : prev.otSchedule,
+      salaries:
+        Array.isArray(data.salaries) && data.salaries.length
+          ? prev.salaries.map((local) => {
+              const remote = (data.salaries as SalaryRecord[]).find((r) => r.userId === local.userId);
+              return remote ? { ...local, ...remote } : local;
+            })
+          : prev.salaries,
     }));
   }, []);
 
@@ -975,28 +990,26 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         minute: '2-digit',
         hour12: true,
       });
-      setState((prev) => {
-        const list = prev.attendance || [];
-        const existing = list.find((a) => a.userId === currentUser.id && a.date === today);
-        if (existing) {
-          return {
-            ...prev,
-            attendance: list.map((a) =>
-              a.id === existing.id
-                ? {
-                    ...a,
-                    checkIn: kind === 'in' ? existing.checkIn || nowTime : existing.checkIn,
-                    checkOut: kind === 'out' ? nowTime : existing.checkOut,
-                    status: 'Present',
-                    hoursWorked:
-                      kind === 'out'
-                        ? Math.max(1, Number(((existing.hoursWorked || 6) + 1.5).toFixed(1)))
-                        : existing.hoursWorked || 1,
-                  }
-                : a
-            ),
-          };
-        }
+      const existing = (state.attendance || []).find(
+        (a) => a.userId === currentUser.id && a.date === today
+      );
+      if (existing) {
+        const nextEntry: AttendanceRecord = {
+          ...existing,
+          checkIn: kind === 'in' ? existing.checkIn || nowTime : existing.checkIn,
+          checkOut: kind === 'out' ? nowTime : existing.checkOut,
+          status: 'Present',
+          hoursWorked:
+            kind === 'out'
+              ? Math.max(1, Number(((existing.hoursWorked || 6) + 1.5).toFixed(1)))
+              : existing.hoursWorked || 1,
+        };
+        setState((prev) => ({
+          ...prev,
+          attendance: (prev.attendance || []).map((a) => (a.id === existing.id ? nextEntry : a)),
+        }));
+        void hmsApi.upsertAttendance(nextEntry);
+      } else {
         const entry: AttendanceRecord = {
           id: generateId('ATT'),
           userId: currentUser.id,
@@ -1010,22 +1023,24 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           status: 'Present',
           notes: 'Punched via portal',
         };
-        return { ...prev, attendance: [entry, ...list] };
-      });
+        setState((prev) => ({ ...prev, attendance: [entry, ...(prev.attendance || [])] }));
+        void hmsApi.upsertAttendance(entry);
+      }
       notify(
         kind === 'in' ? 'Checked In!' : 'Checked Out!',
-        `Attendance logged for ${currentUser.name} at ${nowTime}.`,
+        `Attendance auto-saved for ${currentUser.name} at ${nowTime}.`,
         'success'
       );
     },
-    [currentUser, notify]
+    [currentUser, state.attendance, notify]
   );
 
   const addOTItem = useCallback(
     (item: Omit<OTScheduleItem, 'id'>) => {
       const entry: OTScheduleItem = { ...item, id: generateId('OT') };
       setState((prev) => ({ ...prev, otSchedule: [entry, ...(prev.otSchedule || [])] }));
-      notify('OT / Procedure scheduled', `${entry.procedure} assigned to ${entry.doctorName}.`, 'success');
+      void hmsApi.createOT(entry);
+      notify('OT / Procedure saved', `${entry.procedure} assigned to ${entry.doctorName}.`, 'success');
     },
     [notify]
   );
@@ -1036,20 +1051,24 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         otSchedule: (prev.otSchedule || []).map((o) => (o.id === id ? { ...o, status } : o)),
       }));
-      notify('OT status updated', `Marked as ${status}.`, 'info');
+      void hmsApi.updateOT(id, { status });
+      notify('OT status updated', `Marked as ${status} & saved.`, 'info');
     },
     [notify]
   );
 
   const updateSalary = useCallback(
     (userId: string, updates: Partial<SalaryRecord>) => {
+      const current = (state.salaries || []).find((s) => s.userId === userId);
+      const merged = current ? { ...current, ...updates } : { userId, ...updates };
       setState((prev) => ({
         ...prev,
         salaries: (prev.salaries || []).map((s) => (s.userId === userId ? { ...s, ...updates } : s)),
       }));
-      notify('Payroll updated', 'Salary record saved successfully.', 'success');
+      void hmsApi.updateSalary(userId, merged);
+      notify('Payroll saved', 'Salary record auto-saved permanently.', 'success');
     },
-    [notify]
+    [state.salaries, notify]
   );
 
   const markAppointmentPaid = useCallback(

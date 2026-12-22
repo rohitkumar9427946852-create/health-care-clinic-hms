@@ -256,7 +256,18 @@ const server = http.createServer(async (req, res) => {
     // Bootstrap (fetch full clinic dataset in 1 request)
     if (req.method === 'GET' && pathname === '/api/bootstrap') {
       if (mongoReady) {
-        const [doctors, appointments, leads, reports, feedback, settings, users] = await Promise.all([
+        const [
+          doctors,
+          appointments,
+          leads,
+          reports,
+          feedback,
+          settings,
+          users,
+          attendance,
+          otSchedule,
+          salaries,
+        ] = await Promise.all([
           models.DoctorModel.find().lean(),
           models.AppointmentModel.find().sort({ createdAt: -1 }).lean(),
           models.LeadModel.find().sort({ createdAt: -1 }).lean(),
@@ -264,6 +275,9 @@ const server = http.createServer(async (req, res) => {
           models.FeedbackModel.find().sort({ createdAt: -1 }).lean(),
           models.ClinicSettingsModel.findOne({ key: 'default' }).lean(),
           models.UserModel.find().lean(),
+          models.AttendanceModel.find().sort({ date: -1, createdAt: -1 }).lean(),
+          models.OTScheduleModel.find().sort({ date: -1, createdAt: -1 }).lean(),
+          models.SalaryModel.find().lean(),
         ]);
         return sendJson(res, 200, {
           database: 'mongodb',
@@ -274,6 +288,9 @@ const server = http.createServer(async (req, res) => {
           feedback,
           settings: settings || null,
           users,
+          attendance,
+          otSchedule,
+          salaries,
         });
       }
       const db = readJsonDb();
@@ -286,6 +303,9 @@ const server = http.createServer(async (req, res) => {
         feedback: db.feedback || [],
         settings: db.settings || null,
         users: db.users || [],
+        attendance: db.attendance || [],
+        otSchedule: db.otSchedule || [],
+        salaries: db.salaries || [],
       });
     }
 
@@ -628,6 +648,116 @@ const server = http.createServer(async (req, res) => {
       }
       broadcast('data_updated', { resource: 'feedback', action: 'create' });
       return sendJson(res, 201, entry);
+    }
+
+    // ---------------- ATTENDANCE ----------------
+    if (req.method === 'GET' && pathname === '/api/attendance') {
+      const data = mongoReady
+        ? await models.AttendanceModel.find().sort({ date: -1, createdAt: -1 }).lean()
+        : readJsonDb().attendance || [];
+      return sendJson(res, 200, data);
+    }
+
+    if (req.method === 'POST' && pathname === '/api/attendance') {
+      const body = await parseBody(req);
+      const entry = { id: body.id || makeId('ATT'), ...body };
+      if (mongoReady) {
+        await models.AttendanceModel.findOneAndUpdate({ id: entry.id }, entry, { upsert: true, new: true });
+      } else {
+        const db = readJsonDb();
+        db.attendance = [entry, ...(db.attendance || []).filter((a) => a.id !== entry.id)];
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'attendance', action: 'upsert' });
+      return sendJson(res, 201, entry);
+    }
+
+    const attPatch = pathname.match(/^\/api\/attendance\/([^/]+)$/);
+    if (req.method === 'PATCH' && attPatch) {
+      const id = decodeURIComponent(attPatch[1]);
+      const updates = await parseBody(req);
+      let updated = null;
+      if (mongoReady) {
+        updated = await models.AttendanceModel.findOneAndUpdate({ id }, updates, { new: true, upsert: true }).lean();
+      } else {
+        const db = readJsonDb();
+        const list = db.attendance || [];
+        const exists = list.some((a) => a.id === id);
+        db.attendance = exists
+          ? list.map((a) => (a.id === id ? (updated = { ...a, ...updates }) : a))
+          : [(updated = { id, ...updates }), ...list];
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'attendance', action: 'update' });
+      return sendJson(res, 200, updated);
+    }
+
+    // ---------------- OT / PROCEDURE SCHEDULE ----------------
+    if (req.method === 'GET' && pathname === '/api/ot-schedule') {
+      const data = mongoReady
+        ? await models.OTScheduleModel.find().sort({ date: -1, createdAt: -1 }).lean()
+        : readJsonDb().otSchedule || [];
+      return sendJson(res, 200, data);
+    }
+
+    if (req.method === 'POST' && pathname === '/api/ot-schedule') {
+      const body = await parseBody(req);
+      const entry = { id: body.id || makeId('OT'), ...body };
+      if (mongoReady) await models.OTScheduleModel.create(entry);
+      else {
+        const db = readJsonDb();
+        db.otSchedule = [entry, ...(db.otSchedule || [])];
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'otSchedule', action: 'create' });
+      return sendJson(res, 201, entry);
+    }
+
+    const otPatch = pathname.match(/^\/api\/ot-schedule\/([^/]+)$/);
+    if (req.method === 'PATCH' && otPatch) {
+      const id = decodeURIComponent(otPatch[1]);
+      const updates = await parseBody(req);
+      let updated = null;
+      if (mongoReady) {
+        updated = await models.OTScheduleModel.findOneAndUpdate({ id }, updates, { new: true }).lean();
+      } else {
+        const db = readJsonDb();
+        db.otSchedule = (db.otSchedule || []).map((o) => (o.id === id ? (updated = { ...o, ...updates }) : o));
+        writeJsonDb(db);
+      }
+      if (!updated) return sendJson(res, 404, { error: 'OT item not found' });
+      broadcast('data_updated', { resource: 'otSchedule', action: 'update' });
+      return sendJson(res, 200, updated);
+    }
+
+    // ---------------- SALARIES / PAYROLL ----------------
+    if (req.method === 'GET' && pathname === '/api/salaries') {
+      const data = mongoReady ? await models.SalaryModel.find().lean() : readJsonDb().salaries || [];
+      return sendJson(res, 200, data);
+    }
+
+    const salaryPatch = pathname.match(/^\/api\/salaries\/([^/]+)$/);
+    if (req.method === 'PATCH' && salaryPatch) {
+      const userId = decodeURIComponent(salaryPatch[1]);
+      const updates = await parseBody(req);
+      let updated = null;
+      if (mongoReady) {
+        updated = await models.SalaryModel.findOneAndUpdate(
+          { userId },
+          { ...updates, userId },
+          { new: true, upsert: true }
+        ).lean();
+      } else {
+        const db = readJsonDb();
+        const list = db.salaries || [];
+        const exists = list.some((s) => s.userId === userId);
+        db.salaries = exists
+          ? list.map((s) => (s.userId === userId ? (updated = { ...s, ...updates }) : s))
+          : [...list, (updated = { userId, ...updates })];
+        writeJsonDb(db);
+      }
+      broadcast('data_updated', { resource: 'salaries', action: 'update' });
+      return sendJson(res, 200, updated);
     }
 
     // ---------------- WHATSAPP WEBHOOKS ----------------
