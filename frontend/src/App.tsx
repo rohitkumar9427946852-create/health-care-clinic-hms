@@ -132,8 +132,18 @@ const PortalRouter: React.FC = () => {
             setBookingModalOpen={setBookingModalOpen}
           />
         )}
-        {activeSection === 'prescriptions' && <PrescriptionsView />}
-        {activeSection === 'tokens' && <TokenDisplayView />}
+        {activeSection === 'prescriptions' &&
+          (currentUser.role === 'admin' ? (
+            <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
+          ) : (
+            <PrescriptionsView />
+          ))}
+        {activeSection === 'tokens' &&
+          (currentUser.role === 'patient' ? (
+            <TokenDisplayView />
+          ) : (
+            <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
+          ))}
         {activeSection === 'billing' &&
           (isStaffOrAdmin ? (
             <BillingView />

@@ -48,6 +48,7 @@ import {
 } from '../utils';
 import { COMMON_SYMPTOMS_AND_DISEASES } from '../data/labCatalog';
 import { AppointmentReceiptModal } from '../shared/AppointmentReceipt';
+import { PatientTokenPopup } from '../shared/PatientTokenPopup';
 
 interface RoleWorkspaceProps {
   onNavigate: (section: NavSection) => void;
@@ -172,6 +173,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
   } = useHMS();
 
   const [adminTab, setAdminTab] = useState<AdminTab>('intake');
+  const [tokenPopupOpen, setTokenPopupOpen] = useState(false);
   const [intakeReceipt, setIntakeReceipt] = useState<Appointment | null>(null);
   const [intakeError, setIntakeError] = useState('');
   const [intakeForm, setIntakeForm] = useState({
@@ -566,10 +568,10 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
           <StatCard
             label="Next Visit Token"
             value={nextVisit ? `#${String(nextVisit.serialNo || 1).padStart(2, '0')}` : 'None'}
-            subtext={nextVisit ? `${formatDateReadable(nextVisit.date)} • ${nextVisit.timeSlot}` : 'Book a slot anytime'}
+            subtext={nextVisit ? 'Tap to check live queue position' : 'Book a slot anytime'}
             icon={<CalendarCheck2 className="h-5 w-5" />}
             accent="teal"
-            onClick={() => onNavigate('appointments')}
+            onClick={() => setTokenPopupOpen(true)}
           />
           <StatCard
             label="My Total Visits"
@@ -781,6 +783,17 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
               </button>
               <button
                 type="button"
+                onClick={() => setTokenPopupOpen(true)}
+                className="flex w-full items-center gap-3 rounded-xl border border-brand-200 bg-brand-50/50 p-3 text-left transition hover:border-brand-400 dark:border-brand-800 dark:bg-brand-950/30"
+              >
+                <Clock className="h-5 w-5 text-brand-600 dark:text-brand-400" />
+                <div>
+                  <p className="text-sm font-semibold text-brand-700 dark:text-brand-300">Live Token Status</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Check how many patients are ahead</p>
+                </div>
+              </button>
+              <button
+                type="button"
                 onClick={() => onNavigate('profile')}
                 className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-3 text-left transition hover:border-brand-400 dark:border-slate-800 dark:hover:border-brand-700"
               >
@@ -793,6 +806,11 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
             </div>
           </div>
         </div>
+        <PatientTokenPopup
+          open={tokenPopupOpen}
+          onClose={() => setTokenPopupOpen(false)}
+          onBookNow={() => onQuickBook()}
+        />
       </div>
     );
   }

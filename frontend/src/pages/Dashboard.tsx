@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
   BellRing,
@@ -18,6 +18,7 @@ import { NavSection } from '../types';
 import { formatDateReadable, isRecordForDoctor, isRecordForPatient, resolveDoctorIdForUser, todayIso } from '../utils';
 import { SectionHeader, StatCard, StatusBadge } from '../shared/UI';
 import { ClinicGallery } from '../shared/ClinicGallery';
+import { PatientTokenPopup } from '../shared/PatientTokenPopup';
 
 interface DashboardViewProps {
   onNavigate: (section: NavSection) => void;
@@ -26,6 +27,7 @@ interface DashboardViewProps {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuickBook }) => {
   const { currentUser, doctors, appointments, leads, reports, feedback, automationLogs, automationRules } = useHMS();
+  const [tokenPopupOpen, setTokenPopupOpen] = useState(false);
 
   const today = todayIso();
   const isPatient = currentUser?.role === 'patient';
@@ -272,17 +274,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
                 </div>
                 <ArrowRight className="h-4 w-4 text-brand-600" />
               </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('tokens')}
-                className="flex w-full items-center justify-between rounded-xl border border-slate-200 p-3 text-left text-xs transition hover:border-brand-400 dark:border-slate-800"
-              >
-                <div>
-                  <p className="font-bold text-slate-900 dark:text-white">Live Token Screen</p>
-                  <p className="text-slate-500 dark:text-slate-400">Watch chamber queue live</p>
-                </div>
-                <ArrowRight className="h-4 w-4 text-brand-600" />
-              </button>
+              {isPatient && (
+                <button
+                  type="button"
+                  onClick={() => setTokenPopupOpen(true)}
+                  className="flex w-full items-center justify-between rounded-xl border border-brand-200 bg-brand-50/50 p-3 text-left text-xs transition hover:border-brand-400 dark:border-brand-800 dark:bg-brand-950/30"
+                >
+                  <div>
+                    <p className="font-bold text-brand-700 dark:text-brand-300">Live Token Status (Popup)</p>
+                    <p className="text-slate-500 dark:text-slate-400">See how many patients are ahead of you</p>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-brand-600" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onNavigate('reports')}
@@ -343,6 +347,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
 
       {/* Interactive Clinic Facilities Gallery */}
       <ClinicGallery compact onBookClick={() => onQuickBook()} />
+
+      {/* Patient Live Token Position Popup */}
+      {isPatient && (
+        <PatientTokenPopup
+          open={tokenPopupOpen}
+          onClose={() => setTokenPopupOpen(false)}
+          onBookNow={() => onQuickBook()}
+        />
+      )}
     </div>
   );
 };

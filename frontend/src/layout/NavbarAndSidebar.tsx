@@ -55,13 +55,25 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'workspace', label: 'My Workspace', shortLabel: 'Workspace', icon: <ClipboardList className="h-[18px] w-[18px]" /> },
       { id: 'doctors', label: 'Doctors Directory', shortLabel: 'Doctors', icon: <Stethoscope className="h-[18px] w-[18px]" /> },
       { id: 'appointments', label: 'Appointments', shortLabel: 'Appointments', icon: <CalendarCheck2 className="h-[18px] w-[18px]" /> },
-      { id: 'tokens', label: 'Live Token Screen', shortLabel: 'Tokens', icon: <Tv className="h-[18px] w-[18px]" /> },
+      {
+        id: 'tokens',
+        label: 'Live Token',
+        shortLabel: 'Live Token',
+        icon: <Tv className="h-[18px] w-[18px]" />,
+        roles: ['patient'],
+      },
     ],
   },
   {
     group: 'Clinical & CRM',
     items: [
-      { id: 'prescriptions', label: 'Prescriptions (Rx)', shortLabel: 'Rx', icon: <Pill className="h-[18px] w-[18px]" /> },
+      {
+        id: 'prescriptions',
+        label: 'Prescriptions (Rx)',
+        shortLabel: 'Rx',
+        icon: <Pill className="h-[18px] w-[18px]" />,
+        roles: ['doctor', 'staff', 'patient'],
+      },
       {
         id: 'crm',
         label: 'Patients & Leads',
@@ -145,7 +157,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       return { label: 'Prescriptions (Rx)', shortLabel: 'Rx' };
     }
     if (id === 'tokens') {
-      return { label: 'Live Token Screen', shortLabel: 'Tokens' };
+      return { label: 'My Live Token', shortLabel: 'Live Token' };
     }
     if (id === 'billing') {
       return { label: 'Billing & Expenses', shortLabel: 'Billing' };
