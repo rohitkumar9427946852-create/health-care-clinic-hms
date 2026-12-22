@@ -385,7 +385,7 @@ export const WHATSAPP_TEMPLATES: WhatsAppTemplate[] = [
 
 export interface TroubleshootingItem {
   id: string;
-  category: 'WhatsApp API' | 'Google Calendar' | 'Google Sheets' | 'n8n Webhooks' | 'Instagram API';
+  category: 'WhatsApp API' | 'Google Calendar' | 'Google Sheets' | 'WhatsApp Webhooks' | 'Instagram API';
   title: string;
   errorCode: string;
   symptom: string;
@@ -404,7 +404,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
     cause: 'Meta only allows free-form text messages inside a 24-hour customer service window after the patient last messaged you.',
     fix: [
       'Convert all 24h reminders, 2h reminders, and post-visit follow-ups into Meta-approved Message Templates (Utility category).',
-      'In n8n HTTP Request node, switch type from "text" to "template" with exact name and language code (e.g., "en" or "en_US").',
+      'In your WhatsApp Business API request, switch type from "text" to "template" with exact name and language code (e.g., "en" or "en_US").',
       'Verify template parameters count matches {{1}}, {{2}}, {{3}} placeholders exactly.',
     ],
     prevention: 'Keep templates submitted 48 hours before clinic go-live and avoid promotional words inside Utility templates.',
@@ -428,9 +428,9 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
     title: 'Double-Booking or Wrong Slot Timezone Offset',
     errorCode: 'TZ-OFFSET',
     symptom: 'Patients pick 10:30 AM in WhatsApp, but Google Calendar creates the event at 4:00 PM or 5:00 AM.',
-    cause: 'n8n server runs in UTC by default while the clinic operates in local time (e.g., Asia/Kolkata +05:30).',
+    cause: 'Automation server runs in UTC by default while the clinic operates in local time (e.g., Asia/Kolkata +05:30).',
     fix: [
-      'Set the clinic timezone explicitly in n8n Workflow Settings AND inside the Google Calendar node ("Timezone" field).',
+      'Set the clinic timezone explicitly in WhatsApp & Google Calendar settings ("Asia/Kolkata").',
       'Pass ISO-8601 strings with explicit offset (e.g., 2026-12-22T10:30:00+05:30) instead of naive strings.',
       'Always re-check Free/Busy right before Create Event to catch two patients clicking the same slot simultaneously.',
     ],
@@ -444,7 +444,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
     symptom: 'Lead capture or reminder workflow stops updating rows intermittently.',
     cause: 'Google Sheets API caps writes at ~60 requests/min/user, or Google Cloud OAuth consent is still in "Testing" mode (expires every 7 days).',
     fix: [
-      'Enable "Retry On Fail" in n8n Google Sheets node (3 tries, 3000ms wait between tries).',
+      'Enable "Retry On Fail" in your Google Sheets sync (3 tries, 3000ms wait between tries).',
       'Batch read all confirmed rows once per Schedule run instead of querying row-by-row inside a loop.',
       'In Google Cloud Console → OAuth Consent Screen, switch publishing status from "Testing" to "In Production" so refresh tokens do not expire weekly.',
     ],
@@ -452,13 +452,13 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
   },
   {
     id: 'err-5',
-    category: 'n8n Webhooks',
+    category: 'WhatsApp Webhooks',
     title: 'Meta Webhook Verification Failed (hub.challenge)',
     errorCode: 'WEBHOOK-403',
-    symptom: 'Meta Developer Dashboard rejects your n8n webhook URL during setup.',
+    symptom: 'Meta Developer Dashboard rejects your WhatsApp webhook URL during setup.',
     cause: 'Meta sends a GET request with hub.mode, hub.verify_token, and hub.challenge, expecting a plain-text 200 response containing only hub.challenge.',
     fix: [
-      'Configure your n8n Webhook node to accept GET (or use a separate GET Webhook node on the same path) with Respond = "Using Respond to Webhook Node".',
+      'Configure your webhook endpoint to accept GET requests with plain-text 200 response.',
       'Check query.hub.verify_token matches your secret string.',
       'Return {{ $json.query["hub.challenge"] }} as plain text (not JSON) with status 200.',
     ],
@@ -467,7 +467,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
   {
     id: 'err-6',
     category: 'Instagram API',
-    title: 'Instagram DMs Not Triggering n8n Workflow',
+    title: 'Instagram DMs Not Triggering WhatsApp Reply',
     errorCode: 'IG-PERM',
     symptom: 'Website form leads arrive fine, but Instagram comments/DMs never appear.',
     cause: 'Instagram account is not switched to Business/Creator linked to a Facebook Page, or "Allow Access to Messages" toggle is off.',

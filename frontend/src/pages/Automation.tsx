@@ -5,17 +5,14 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
-  Code2,
   Copy,
   MessageCircle,
   RotateCcw,
   Search,
   Send,
-  Workflow,
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import {
-  N8N_WORKFLOW_GUIDES,
   TROUBLESHOOTING_ITEMS,
   WHATSAPP_TEMPLATES,
 } from '../data/automationData';
@@ -23,7 +20,7 @@ import { Doctor } from '../types';
 import { interpolateTemplate, todayIso } from '../utils';
 import { SectionHeader, StatusBadge } from '../shared/UI';
 
-export type AutoTab = 'simulator' | 'workflows' | 'n8n' | 'templates' | 'errors';
+export type AutoTab = 'simulator' | 'workflows' | 'templates' | 'errors';
 
 interface ChatMsg {
   id: string;
@@ -49,7 +46,6 @@ export const AutomationView: React.FC<{ initialTab?: AutoTab }> = ({ initialTab 
   React.useEffect(() => {
     if (initialTab) setTab(initialTab);
   }, [initialTab]);
-  const [selectedWorkflowId, setSelectedWorkflowId] = useState(N8N_WORKFLOW_GUIDES[0].id);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [errorSearch, setErrorSearch] = useState('');
   const [errorCategory, setErrorCategory] = useState('All');
@@ -87,7 +83,7 @@ export const AutomationView: React.FC<{ initialTab?: AutoTab }> = ({ initialTab 
       // Fallback
     }
     setCopiedId(id);
-    notify('Copied to clipboard', 'Ready to paste into Meta Business Manager or n8n.', 'info');
+    notify('Copied to clipboard', 'Ready to paste into WhatsApp Business.', 'info');
     setTimeout(() => setCopiedId(null), 1800);
   };
 
@@ -181,8 +177,6 @@ export const AutomationView: React.FC<{ initialTab?: AutoTab }> = ({ initialTab 
     ]);
   };
 
-  const selectedGuide = N8N_WORKFLOW_GUIDES.find((g) => g.id === selectedWorkflowId) || N8N_WORKFLOW_GUIDES[0];
-
   const filteredErrors = useMemo(
     () =>
       TROUBLESHOOTING_ITEMS.filter((item) => {
@@ -201,18 +195,17 @@ export const AutomationView: React.FC<{ initialTab?: AutoTab }> = ({ initialTab 
 
   const tabs: { id: AutoTab; label: string; icon: React.ReactNode }[] = [
     { id: 'simulator', label: '24/7 WhatsApp Bot', icon: <MessageCircle className="h-4 w-4" /> },
-    { id: 'workflows', label: 'Active Flows & Logs', icon: <Bot className="h-4 w-4" /> },
-    { id: 'n8n', label: 'Step-by-Step n8n Setup', icon: <Workflow className="h-4 w-4" /> },
+    { id: 'workflows', label: 'Active Reminders & Logs', icon: <Bot className="h-4 w-4" /> },
     { id: 'templates', label: 'WhatsApp Templates', icon: <Copy className="h-4 w-4" /> },
-    { id: 'errors', label: 'Common Errors & Fixes', icon: <AlertTriangle className="h-4 w-4" /> },
+    { id: 'errors', label: 'Help & Fixes', icon: <AlertTriangle className="h-4 w-4" /> },
   ];
 
   return (
     <div>
       <SectionHeader
-        badge="WHATSAPP & N8N AUTOMATION STUDIO"
-        title="24/7 Booking, Reminders, Templates & n8n Setup"
-        description="Test the live WhatsApp slot-booking bot, toggle active clinic automations, copy step-by-step n8n node guides, Meta message templates, and troubleshooting fixes."
+        badge="WHATSAPP HUB"
+        title="24/7 WhatsApp Booking, Reminders & Templates"
+        description="Test the live WhatsApp slot-booking bot, toggle active clinic WhatsApp reminders, copy ready-to-use message templates, and check quick troubleshooting fixes."
       />
 
       {/* Horizontal Tab Bar */}
@@ -318,7 +311,7 @@ export const AutomationView: React.FC<{ initialTab?: AutoTab }> = ({ initialTab 
                 </li>
                 <li className="flex gap-2.5">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-600 text-[10px] font-bold text-white">2</span>
-                  <span>n8n checks Google Calendar Free/Busy, prevents double-booking, and creates the event immediately.</span>
+                  <span>WhatsApp checks open doctor slots, prevents double-booking, and confirms the appointment immediately.</span>
                 </li>
                 <li className="flex gap-2.5">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-600 text-[10px] font-bold text-white">3</span>
@@ -331,9 +324,9 @@ export const AutomationView: React.FC<{ initialTab?: AutoTab }> = ({ initialTab 
               </ol>
             </div>
             <div className="card p-5">
-              <p className="label">Connected Webhook Endpoint</p>
+              <p className="label">Clinic WhatsApp Helpline</p>
               <code className="block break-all rounded-xl bg-slate-900 p-3 text-[11px] text-emerald-300">
-                {settings.n8nWebhookUrl}
+                {settings.whatsappNumber || settings.phone}
               </code>
               <p className="mt-2 text-[11px] text-slate-500">
                 Try clicking a doctor & slot on the left — a real appointment is saved right into your Appointments tab!
@@ -397,88 +390,7 @@ export const AutomationView: React.FC<{ initialTab?: AutoTab }> = ({ initialTab 
         </div>
       )}
 
-      {/* TAB 3: Step-by-Step n8n Setup */}
-      {tab === 'n8n' && (
-        <div className="space-y-5">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {N8N_WORKFLOW_GUIDES.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                onClick={() => setSelectedWorkflowId(g.id)}
-                className={`card p-4 text-left transition ${
-                  selectedWorkflowId === g.id
-                    ? 'border-brand-600 bg-brand-50/50 ring-1 ring-brand-600 dark:bg-brand-900/20'
-                    : 'hover:border-brand-300'
-                }`}
-              >
-                <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                  {g.triggerBadge}
-                </span>
-                <p className="mt-2 text-xs font-bold text-slate-900 dark:text-white">{g.title}</p>
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{g.subtitle}</p>
-              </button>
-            ))}
-          </div>
-
-          <div className="card p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{selectedGuide.title}</h2>
-                <p className="mt-1 max-w-2xl text-xs text-slate-500 dark:text-slate-400">{selectedGuide.goal}</p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {selectedGuide.credentials.map((c) => (
-                    <span key={c} className="rounded-lg bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">
-                      Credential: {c}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleCopy(selectedGuide.id, selectedGuide.snippet)}
-                className="btn-secondary text-xs"
-              >
-                {copiedId === selectedGuide.id ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Code2 className="h-3.5 w-3.5" />}
-                {copiedId === selectedGuide.id ? 'Copied JSON!' : 'Copy n8n JSON Snippet'}
-              </button>
-            </div>
-
-            {/* Visual Node Pipeline */}
-            <div className="mt-5 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {selectedGuide.nodes.map((node) => (
-                <div
-                  key={node.step}
-                  className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/40"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
-                      {node.step}
-                    </span>
-                    <code className="truncate rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] text-slate-700 dark:bg-slate-700 dark:text-slate-200">
-                      {node.nodeType.split('.')[1]}
-                    </code>
-                  </div>
-                  <h4 className="mt-2.5 text-sm font-bold text-slate-900 dark:text-white">{node.nodeName}</h4>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{node.purpose}</p>
-                  <p className="mt-2 rounded-lg bg-white p-2 text-[11px] font-medium text-brand-800 dark:bg-slate-900 dark:text-brand-300">
-                    Config: {node.keyConfig}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-5">
-              <p className="label">Starter n8n Workflow Snippet</p>
-              <pre className="overflow-x-auto rounded-xl bg-slate-950 p-4 text-[11px] leading-relaxed text-emerald-300">
-                {selectedGuide.snippet}
-              </pre>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 4: Ready-to-Use WhatsApp Message Templates */}
+      {/* TAB 3: Ready-to-Use WhatsApp Message Templates */}
       {tab === 'templates' && (
         <div className="space-y-5">
           <div className="card grid gap-3 p-4 sm:grid-cols-2">
@@ -563,7 +475,7 @@ export const AutomationView: React.FC<{ initialTab?: AutoTab }> = ({ initialTab 
               <option value="WhatsApp API">WhatsApp API</option>
               <option value="Google Calendar">Google Calendar</option>
               <option value="Google Sheets">Google Sheets</option>
-              <option value="n8n Webhooks">n8n Webhooks</option>
+              <option value="WhatsApp Webhooks">WhatsApp Webhooks</option>
               <option value="Instagram API">Instagram API</option>
             </select>
           </div>

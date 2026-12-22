@@ -65,7 +65,7 @@ export const FeedbackView: React.FC = () => {
             href={settings.googleReviewUrl}
             target="_blank"
             rel="noreferrer"
-            onClick={() => notify('Opening Google Review link', 'Exact link sent by n8n post-visit workflow.', 'info')}
+            onClick={() => notify('Opening Google Review link', 'Ready to share on WhatsApp after visit.', 'info')}
             className="btn-secondary"
           >
             <Star className="h-4 w-4 text-amber-500" />

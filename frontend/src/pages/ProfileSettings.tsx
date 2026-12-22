@@ -259,7 +259,7 @@ export const ProfileSettingsView: React.FC = () => {
                 <Building2 className="h-5 w-5 text-brand-600 dark:text-brand-400" />
                 <div>
                   <h2 className="text-base font-bold text-slate-900 dark:text-white">Clinic & Automation Integrations</h2>
-                  <p className="text-xs text-slate-500">Used by WhatsApp templates, Calendar links & n8n exports</p>
+                  <p className="text-xs text-slate-500">Used by WhatsApp templates &amp; Calendar links</p>
                 </div>
               </div>
               <div className="grid gap-3.5 sm:grid-cols-2">
@@ -326,8 +326,13 @@ export const ProfileSettingsView: React.FC = () => {
                   />
                 </div>
               <div>
-                <label className="label">n8n Production Webhook URL</label>
-                <input className="input font-mono text-xs" value={n8nWebhookUrl} onChange={(e) => setN8nWebhookUrl(e.target.value)} />
+                <label className="label">Clinic WhatsApp Helpline</label>
+                <input
+                  className="input font-mono text-xs"
+                  value={n8nWebhookUrl}
+                  onChange={(e) => setN8nWebhookUrl(e.target.value)}
+                  placeholder="Optional WhatsApp API URL"
+                />
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>

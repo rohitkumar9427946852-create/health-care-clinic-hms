@@ -103,8 +103,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         id: 'automation',
-        label: 'WhatsApp & n8n',
-        shortLabel: 'Automation',
+        label: 'WhatsApp Hub',
+        shortLabel: 'WhatsApp',
         icon: <Bot className="h-[18px] w-[18px]" />,
         roles: ['admin', 'staff'],
       },
@@ -275,7 +275,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       case 'crm':
         return [
           { label: 'All Leads (Sheet View)', sub: 'Instagram, Web & WhatsApp', onClick: () => onSelect('crm') },
-          { label: 'Lead Capture Guide', sub: 'n8n setup blueprint', onClick: () => onOpenAutomationTab('n8n') },
+          { label: 'WhatsApp Templates', sub: 'Quick reply messages', onClick: () => onOpenAutomationTab('templates') },
         ];
       case 'reports':
         return [
@@ -290,10 +290,9 @@ export const AppShell: React.FC<AppShellProps> = ({
       case 'automation':
         return [
           { label: '24/7 WhatsApp Bot', sub: 'Interactive simulator', onClick: () => onOpenAutomationTab('simulator') },
-          { label: 'Active Flows & Logs', sub: 'Toggle rules & status', onClick: () => onOpenAutomationTab('workflows') },
-          { label: 'n8n Setup Guide', sub: 'Nodes, triggers & JSON', onClick: () => onOpenAutomationTab('n8n') },
+          { label: 'Active Reminders & Logs', sub: 'Toggle rules & status', onClick: () => onOpenAutomationTab('workflows') },
           { label: 'WhatsApp Templates', sub: 'Copy-ready messages', onClick: () => onOpenAutomationTab('templates') },
-          { label: 'Common Errors & Fixes', sub: 'Troubleshooting', onClick: () => onOpenAutomationTab('errors') },
+          { label: 'Help & Fixes', sub: 'Troubleshooting', onClick: () => onOpenAutomationTab('errors') },
         ];
       case 'profile':
         return [

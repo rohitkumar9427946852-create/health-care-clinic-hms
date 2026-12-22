@@ -407,7 +407,7 @@ export const INITIAL_AUTOMATION_RULES: AutomationRule[] = [
     id: 'rule-1',
     name: '24/7 WhatsApp Appointment Booking → Google Calendar',
     description:
-      'Patients pick Dr. A.K. Verma, Dr. V.K. Verma, or Dr. Santosh Verma and a free slot inside WhatsApp; n8n creates a Google Calendar event and logs the row in Google Sheets.',
+      'Patients pick Dr. A.K. Verma, Dr. V.K. Verma, or Dr. Santosh Verma and a free slot inside WhatsApp; appointment confirms automatically and logs the visit.',
     trigger: 'WhatsApp Cloud API Webhook (inbound message)',
     channel: 'WhatsApp',
     enabled: true,
@@ -420,7 +420,7 @@ export const INITIAL_AUTOMATION_RULES: AutomationRule[] = [
     name: 'Automatic 24h & 2h Appointment Reminders',
     description:
       'Sends Meta-approved WhatsApp reminders with clinic timings (Morning 9–2, Evening 3–8, Sun 10–2) and note to bring old prescriptions/reports.',
-    trigger: 'n8n Schedule Trigger (Every 30 mins)',
+    trigger: 'Automatic Schedule (Every 30 mins)',
     channel: 'WhatsApp',
     enabled: true,
     runsCount: 238,

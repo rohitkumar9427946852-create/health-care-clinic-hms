@@ -89,7 +89,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
             ) : (
               <button type="button" onClick={() => onNavigate('automation')} className="btn-secondary">
                 <Bot className="h-4 w-4" />
-                WhatsApp & n8n
+                WhatsApp Hub
               </button>
             )}
           </>
@@ -344,7 +344,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
               className="btn-secondary mt-4 w-full text-xs"
             >
               <TrendingUp className="h-3.5 w-3.5" />
-              Open n8n Blueprint & Bot Simulator
+              Open WhatsApp Bot & Reminders
             </button>
           </div>
         )}

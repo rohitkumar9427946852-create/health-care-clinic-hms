@@ -309,7 +309,7 @@ export const CRMView: React.FC = () => {
         open={showCaptureModal}
         onClose={() => setShowCaptureModal(false)}
         title="Capture Website / Instagram Lead"
-        subtitle="Simulates n8n webhook normalizing the lead and appending a row to Google Sheets"
+        subtitle="Captures Website & Instagram inquiries into your unified Google Sheets–ready CRM"
       >
         <form onSubmit={handleCapture} className="space-y-4">
           <div className="grid gap-3.5 sm:grid-cols-2">
