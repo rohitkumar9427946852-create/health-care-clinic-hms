@@ -176,6 +176,10 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
       setPaymentError('Please enter an exact 10-digit WhatsApp mobile number.');
       return;
     }
+    if (emergencyContact && emergencyContact.length !== 10) {
+      setPaymentError('Emergency contact must be exactly 10 digits (or leave empty).');
+      return;
+    }
     if (!paymentMode) {
       setPaymentError('Please select either Cash or Online Payment to continue.');
       return;
@@ -735,6 +739,7 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
               <input
                 type="tel"
                 inputMode="numeric"
+                minLength={10}
                 maxLength={10}
                 pattern="[0-9]{10}"
                 className="input tracking-wider"
@@ -816,6 +821,7 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
               <input
                 type="tel"
                 inputMode="numeric"
+                minLength={10}
                 maxLength={10}
                 pattern="[0-9]{10}"
                 className="input tracking-wider"

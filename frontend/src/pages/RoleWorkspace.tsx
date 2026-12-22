@@ -265,6 +265,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
   const handleSaveOT = (e: React.FormEvent) => {
     e.preventDefault();
     if (!otForm.patientName.trim() || !otForm.procedure.trim()) return;
+    if (otForm.patientPhone && otForm.patientPhone.length !== 10) return;
     const doc = doctorMap.get(otForm.doctorId);
     addOTItem({
       patientName: otForm.patientName.trim(),
@@ -1380,6 +1381,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                 <input
                   type="tel"
                   inputMode="numeric"
+                  minLength={10}
                   maxLength={10}
                   pattern="[0-9]{10}"
                   value={otForm.patientPhone}
@@ -1880,7 +1882,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
       )}
 
       <p className="text-center text-[11px] text-slate-400 dark:text-slate-500">
-        All attendance, OT &amp; payroll records auto-save permanently to MongoDB Atlas in real time.
+        All attendance, OT &amp; payroll updates save automatically across all devices.
       </p>
 
       {/* Schedule OT Modal */}
@@ -1902,6 +1904,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
               <input
                 type="tel"
                 inputMode="numeric"
+                minLength={10}
                 maxLength={10}
                 pattern="[0-9]{10}"
                 value={otForm.patientPhone}

@@ -62,6 +62,9 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
   const handleSaveEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingDoctor) return;
+    if (editPhone && editPhone.length !== 10) {
+      return;
+    }
     const updates: Partial<Doctor> = {
       name: editName.trim() || editingDoctor.name,
       specialty: editSpecialty.trim() || editingDoctor.specialty,
@@ -123,6 +126,7 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    if (phone && phone.length !== 10) return;
     addDoctor({
       name: name.startsWith('Dr.') ? name.trim() : `Dr. ${name.trim()}`,
       specialty,
@@ -406,7 +410,7 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
         open={Boolean(editingDoctor)}
         onClose={() => setEditingDoctor(null)}
         title={`Edit ${editingDoctor?.name || 'Doctor'}`}
-        subtitle="Update degree, fee, room, slots & bio — saves directly to MongoDB"
+        subtitle="Update degree, fee, room, slots & bio — synced live across the clinic"
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleSaveEdit} className="space-y-4">
@@ -450,11 +454,13 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
               <input
                 type="tel"
                 inputMode="numeric"
+                minLength={10}
                 maxLength={10}
                 pattern="[0-9]{10}"
                 className="input tracking-wider"
                 value={editPhone}
                 onChange={(e) => setEditPhone(sanitizePhone10(e.target.value))}
+                placeholder="10-digit number"
               />
             </div>
             <div>
@@ -527,6 +533,7 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
               <input
                 type="tel"
                 inputMode="numeric"
+                minLength={10}
                 maxLength={10}
                 pattern="[0-9]{10}"
                 className="input tracking-wider"

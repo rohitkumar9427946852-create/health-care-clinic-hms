@@ -322,6 +322,7 @@ export const CRMView: React.FC = () => {
               <input
                 type="tel"
                 inputMode="numeric"
+                minLength={10}
                 maxLength={10}
                 pattern="[0-9]{10}"
                 className="input tracking-wider"

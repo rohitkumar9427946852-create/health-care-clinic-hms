@@ -158,6 +158,7 @@ export const ProfileSettingsView: React.FC = () => {
               <input
                 type={showSensitiveProfile ? 'tel' : 'password'}
                 inputMode="numeric"
+                minLength={10}
                 maxLength={10}
                 pattern="[0-9]{10}"
                 className="input tracking-wider"

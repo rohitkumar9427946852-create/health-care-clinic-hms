@@ -75,6 +75,7 @@ export const ReportsView: React.FC = () => {
   const [status, setStatus] = useState<ReportStatus>('Normal');
   const [summary, setSummary] = useState('');
   const [externalFileUrl, setExternalFileUrl] = useState('');
+  const [formError, setFormError] = useState('');
 
   // Structured pathology test builder state
   const [selectedPanelIds, setSelectedPanelIds] = useState<string[]>(['cbc']);
@@ -211,8 +212,17 @@ export const ReportsView: React.FC = () => {
 
   const handleUpload = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError('');
     const doc = doctors.find((d) => d.id === doctorId) || doctors[0];
     if (!patientName.trim() || !doc) return;
+    if (patientPhone.length !== 10) {
+      setFormError('Patient mobile number must be exactly 10 digits.');
+      return;
+    }
+    if (patientAge && (Number(patientAge) < 0 || Number(patientAge) > 120)) {
+      setFormError('Age must be between 0 and 120 years.');
+      return;
+    }
 
     const cleanMetrics = metricRows
       .filter((m) => m.label.trim() && m.value.trim())
@@ -249,8 +259,7 @@ export const ReportsView: React.FC = () => {
       patientId: finalPatientId,
       patientName: patientName.trim(),
       patientEmail: patientEmail.trim() || matchedByPhone?.email || 'patient@healthcareclinic.in',
-      patientPhone:
-        patientPhone.length === 10 ? `+91 ${patientPhone.slice(0, 5)} ${patientPhone.slice(5)}` : '+91 82698 28203',
+      patientPhone: `+91 ${patientPhone.slice(0, 5)} ${patientPhone.slice(5)}`,
       patientAge: patientAge ? Number(patientAge) : undefined,
       patientGender,
       patientBloodGroup: patientBloodGroup || undefined,
@@ -918,11 +927,15 @@ export const ReportsView: React.FC = () => {
               <input
                 type="tel"
                 inputMode="numeric"
+                minLength={10}
                 maxLength={10}
                 pattern="[0-9]{10}"
                 className="input tracking-wider"
                 value={patientPhone}
-                onChange={(e) => setPatientPhone(sanitizePhone10(e.target.value))}
+                onChange={(e) => {
+                  setPatientPhone(sanitizePhone10(e.target.value));
+                  setFormError('');
+                }}
                 placeholder="10-digit mobile"
                 required
               />
@@ -1158,12 +1171,18 @@ export const ReportsView: React.FC = () => {
             </div>
           </div>
 
+          {formError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300">
+              {formError}
+            </div>
+          )}
+
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setShowUploadModal(false)} className="btn-secondary">
               Cancel
             </button>
             <button type="submit" className="btn-primary">
-              Publish Lab Report (Auto-Save to MongoDB)
+              Publish Lab Report
             </button>
           </div>
         </form>

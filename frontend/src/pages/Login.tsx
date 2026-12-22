@@ -151,6 +151,10 @@ export const LoginPage: React.FC = () => {
       setError('Mobile number must be exactly 10 digits.');
       return;
     }
+    if (emergencyContact && emergencyContact.length !== 10) {
+      setError('Emergency contact must be exactly 10 digits (or leave empty).');
+      return;
+    }
     const res = register({
       name: fullName.trim(),
       email: regEmail.trim(),
@@ -389,7 +393,9 @@ export const LoginPage: React.FC = () => {
                       id="forgot-otp"
                       type="text"
                       inputMode="numeric"
+                      minLength={6}
                       maxLength={6}
+                      pattern="[0-9]{6}"
                       className="input tracking-widest"
                       placeholder="Enter 6-digit code"
                       value={otpInput}
@@ -512,6 +518,7 @@ export const LoginPage: React.FC = () => {
                         id="login-phone"
                         type={showPwd ? 'tel' : 'password'}
                         inputMode="numeric"
+                        minLength={10}
                         maxLength={10}
                         pattern="[0-9]{10}"
                         className="input pl-12 pr-14 tracking-wider"
@@ -638,6 +645,7 @@ export const LoginPage: React.FC = () => {
                     <input
                       type="tel"
                       inputMode="numeric"
+                      minLength={10}
                       maxLength={10}
                       pattern="[0-9]{10}"
                       className="input tracking-wider"
@@ -734,6 +742,7 @@ export const LoginPage: React.FC = () => {
                       <input
                         type="tel"
                         inputMode="numeric"
+                        minLength={10}
                         maxLength={10}
                         pattern="[0-9]{10}"
                         className="input tracking-wider"
