@@ -576,8 +576,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               [
                 { id: 'dashboard' as NavSection, label: 'Home', icon: <LayoutDashboard className="h-5 w-5" /> },
                 { id: 'workspace' as NavSection, label: roleWorkspaceLabel.mobileLabel, icon: <ClipboardList className="h-5 w-5" /> },
-                { id: 'doctors' as NavSection, label: 'Doctors', icon: <Stethoscope className="h-5 w-5" /> },
                 { id: 'appointments' as NavSection, label: 'Visits', icon: <CalendarCheck2 className="h-5 w-5" /> },
+                { id: 'reports' as NavSection, label: 'Reports', icon: <FileText className="h-5 w-5" /> },
               ] as const
             ).map((tab) => {
               const active = activeSection === tab.id;

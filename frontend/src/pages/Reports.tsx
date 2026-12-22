@@ -196,7 +196,7 @@ export const ReportsView: React.FC = () => {
         !r.doctorName.toLowerCase().includes(q) &&
         !r.id.toLowerCase().includes(q) &&
         !(r.symptoms || []).some((s) => s.toLowerCase().includes(q)) &&
-        !r.patientPhone.replace(/\D/g, '').includes(q.replace(/\D/g, '') || '__nomatch__')
+        !(r.patientPhone || '').replace(/\D/g, '').includes(q.replace(/\D/g, '') || '__nomatch__')
       ) {
         return false;
       }
