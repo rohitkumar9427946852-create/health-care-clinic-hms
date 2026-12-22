@@ -128,45 +128,248 @@ export function downloadAppointmentReceipt(
   feeText = 'Pay at clinic'
 ): void {
   const tokenText = `#${String(serialNo).padStart(2, '0')}`;
-  const content = [
-    `==========================================`,
-    `        ${clinicName.toUpperCase()}`,
-    `     "A Complete Health Care"`,
-    `     "Your Health is our priority"`,
-    `==========================================`,
-    `       APPOINTMENT RECEIPT / TOKEN`,
-    `------------------------------------------`,
-    `Booking ID        : ${apt.id}`,
-    `Token / Serial No.: ${tokenText}`,
-    `Status            : ${apt.status}`,
-    `------------------------------------------`,
-    `Patient Name      : ${apt.patientName}`,
-    `Mobile Number     : ${apt.patientPhone}`,
-    `Email             : ${apt.patientEmail || '—'}`,
-    `Reason            : ${apt.reason || 'General Consultation'}`,
-    `------------------------------------------`,
-    `Doctor            : ${apt.doctorName}`,
-    `Specialty         : ${apt.specialty}`,
-    `Chamber / Room    : ${doctorRoom}`,
-    `Date              : ${formatDateReadable(apt.date)}`,
-    `Time Slot         : ${apt.timeSlot}`,
-    `Consultation Fee  : ${feeText}`,
-    `Payment           : ${apt.paymentMode || 'Pay at Clinic'} (${apt.paymentStatus || 'Pay at Clinic'})${apt.paymentRef ? ` | Ref: ${apt.paymentRef}` : ''}`,
-    `Booked Via        : ${formatSourceLabel(apt.source)}`,
-    `------------------------------------------`,
-    `Timings: ${clinicHours}`,
-    `Phone  : ${clinicPhone}`,
-    ``,
-    `Note: कृपया बीमारी से जुड़े जाँच व पुराने इलाज`,
-    `का पर्चा / दवा यदि हो तो साथ में अवश्य लाएँ।`,
-    `==========================================`,
-  ].join('\n');
+  const esc = (v: string) =>
+    String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
 
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const paymentLine = `${apt.paymentMode || 'Pay at Clinic'} (${apt.paymentStatus || 'Pay at Clinic'})${
+    apt.paymentRef ? ` • Ref: ${apt.paymentRef}` : ''
+  }`;
+  const generatedOn = new Date().toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Appointment Receipt — ${esc(apt.id)} (${esc(tokenText)})</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+      background: #f5f5f5;
+      color: #000000;
+      padding: 24px 12px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .actions {
+      max-width: 680px;
+      margin: 0 auto 14px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .btn {
+      background: #000000;
+      color: #ffffff;
+      border: 1px solid #000000;
+      padding: 9px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .receipt {
+      max-width: 680px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 2px solid #000000;
+      padding: 28px 30px;
+    }
+    .header {
+      text-align: center;
+      border-bottom: 2px solid #000000;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+    }
+    .header h1 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .header .tagline {
+      font-size: 12px;
+      font-style: italic;
+      margin-top: 3px;
+      color: #222222;
+    }
+    .header .meta {
+      font-size: 11px;
+      margin-top: 6px;
+      color: #333333;
+    }
+    .slip-title {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      border: 1px solid #000000;
+      background: #efefef;
+      padding: 6px 10px;
+      margin-bottom: 18px;
+    }
+    .token-row {
+      display: table;
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 10px 0;
+      margin: 0 -10px 18px;
+    }
+    .token-box {
+      display: table-cell;
+      width: 50%;
+      border: 1.5px solid #000000;
+      text-align: center;
+      padding: 12px 10px;
+      vertical-align: middle;
+    }
+    .token-box.filled { background: #000000; color: #ffffff; }
+    .token-box .lbl {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      opacity: 0.85;
+    }
+    .token-box .val {
+      font-size: 28px;
+      font-weight: 800;
+      margin-top: 2px;
+      letter-spacing: 1px;
+    }
+    .token-box .val.id {
+      font-size: 19px;
+      font-family: 'Courier New', monospace;
+      margin-top: 6px;
+    }
+    table.details {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+    table.details th,
+    table.details td {
+      border: 1px solid #000000;
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    table.details th {
+      width: 34%;
+      background: #f2f2f2;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      font-weight: 700;
+    }
+    .note {
+      border: 1px solid #000000;
+      background: #f7f7f7;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      margin-bottom: 22px;
+    }
+    .footer {
+      display: table;
+      width: 100%;
+      border-top: 1px solid #000000;
+      padding-top: 14px;
+      font-size: 11px;
+      color: #222222;
+    }
+    .footer-left { display: table-cell; vertical-align: bottom; width: 60%; }
+    .footer-right { display: table-cell; vertical-align: bottom; text-align: right; width: 40%; }
+    .sig-line {
+      display: inline-block;
+      border-top: 1px solid #000000;
+      padding-top: 4px;
+      min-width: 160px;
+      font-weight: 700;
+      font-size: 11px;
+      text-align: center;
+    }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .actions { display: none !important; }
+      .receipt { border: 2px solid #000000; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="actions">
+    <button class="btn" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+
+  <div class="receipt">
+    <div class="header">
+      <h1>${esc(clinicName)}</h1>
+      <div class="tagline">"A Complete Health Care" &bull; "Your Health is our priority"</div>
+      <div class="meta">${esc(clinicHours)} &nbsp;|&nbsp; Ph: ${esc(clinicPhone)}</div>
+    </div>
+
+    <div class="slip-title">Appointment Receipt &amp; Queue Token Slip</div>
+
+    <div class="token-row">
+      <div class="token-box filled">
+        <div class="lbl">Serial / Token No.</div>
+        <div class="val">${esc(tokenText)}</div>
+      </div>
+      <div class="token-box">
+        <div class="lbl">Booking ID</div>
+        <div class="val id">${esc(apt.id)}</div>
+      </div>
+    </div>
+
+    <table class="details">
+      <tr><th>Patient Name</th><td><strong>${esc(apt.patientName)}</strong></td></tr>
+      <tr><th>Mobile Number</th><td>${esc(apt.patientPhone)}</td></tr>
+      <tr><th>Consulting Doctor</th><td><strong>${esc(apt.doctorName)}</strong> (${esc(apt.specialty)})</td></tr>
+      <tr><th>Chamber / Room</th><td>${esc(doctorRoom)}</td></tr>
+      <tr><th>Appointment Date</th><td>${esc(formatDateReadable(apt.date))}</td></tr>
+      <tr><th>Time Slot</th><td><strong>${esc(apt.timeSlot)}</strong></td></tr>
+      <tr><th>Reason / Notes</th><td>${esc(apt.reason || 'General Consultation')}</td></tr>
+      <tr><th>Booked Via (Source)</th><td>${esc(formatSourceLabel(apt.source))}</td></tr>
+      <tr><th>Consultation Fee</th><td><strong>${esc(feeText)}</strong></td></tr>
+      <tr><th>Payment Details</th><td>${esc(paymentLine)}</td></tr>
+      <tr><th>Booking Status</th><td><strong>${esc(apt.status)}</strong></td></tr>
+    </table>
+
+    <div class="note">
+      <strong>महत्वपूर्ण सूचना (Note):</strong> कृपया बीमारी से जुड़े जाँच व पुराने इलाज का पर्चा / दवा यदि हो तो साथ में अवश्य लाएँ।
+    </div>
+
+    <div class="footer">
+      <div class="footer-left">
+        <div>Generated on: ${esc(generatedOn)}</div>
+        <div>Thank you for choosing ${esc(clinicName)}.</div>
+      </div>
+      <div class="footer-right">
+        <div class="sig-line">Authorized Receptionist</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Appointment_Receipt_${apt.id}_Token_${String(serialNo).padStart(2, '0')}.txt`;
+  a.download = `Appointment_Receipt_${apt.id}_Token_${String(serialNo).padStart(2, '0')}.html`;
   a.click();
   URL.revokeObjectURL(url);
 }
