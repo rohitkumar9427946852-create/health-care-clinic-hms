@@ -408,7 +408,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
   );
 
   const PunchBar = () => (
-    <div className="card mb-6 flex flex-col gap-4 border-2 border-brand-300/80 bg-gradient-to-r from-brand-50/70 to-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-brand-400/70 dark:from-brand-950/45 dark:to-slate-900">
+    <div className="card mb-6 flex flex-col gap-4 border-2 border-brand-300 bg-gradient-to-r from-brand-50/80 to-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-brand-400 dark:from-brand-900/50 dark:to-slate-900">
       <div className="flex items-start gap-3">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white ring-1 ring-brand-300/60 dark:ring-brand-400/50">
           <Clock className="h-5 w-5" />
