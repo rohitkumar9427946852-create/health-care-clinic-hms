@@ -15,7 +15,13 @@ import {
 import { useHMS } from '../store/HMSContext';
 import { Doctor, DoctorStatus } from '../types';
 import { Modal, SectionHeader, SensitiveText, StatusBadge } from '../shared/UI';
-import { getDoctorUniqueId, maskPhone, sanitizePhone10 } from '../utils';
+import {
+  CLINIC_ALL_DAYS,
+  CLINIC_WEEKDAY_SLOTS,
+  getDoctorUniqueId,
+  maskPhone,
+  sanitizePhone10,
+} from '../utils';
 
 interface DoctorsViewProps {
   onBookDoctor: (doctorId: string) => void;
@@ -138,8 +144,8 @@ export const DoctorsView: React.FC<DoctorsViewProps> = ({ onBookDoctor }) => {
       phone: phone.length === 10 ? `+91 ${phone.slice(0, 5)} ${phone.slice(5)}` : '+91 82698 28203',
       email: email.trim() || 'doctor@healthcareclinic.in',
       status: 'Available',
-      availableDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-      timeSlots: ['09:30 AM', '11:00 AM', '02:00 PM', '04:00 PM', '05:30 PM'],
+      availableDays: CLINIC_ALL_DAYS,
+      timeSlots: CLINIC_WEEKDAY_SLOTS,
       languages: ['English', 'Hindi'],
       bio: bio.trim() || 'Dedicated specialist providing evidence-based care with follow-up support.',
     });

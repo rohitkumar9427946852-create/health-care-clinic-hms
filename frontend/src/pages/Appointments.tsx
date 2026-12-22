@@ -22,10 +22,13 @@ import {
   exportToCsv,
   formatDateReadable,
   formatSourceLabel,
+  getAutoSlotsForDate,
   getDoctorUniqueId,
   getUserUniqueId,
   isRecordForDoctor,
   isRecordForPatient,
+  isSlotInEvening,
+  isSundayDate,
   isValidPhone10,
   maskPhone,
   resolveDoctorIdForUser,
@@ -236,6 +239,16 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
           ? getUserUniqueId(pickedPatient)
           : `HCC-PT-${Math.floor(1000 + Math.random() * 9000)}`;
 
+    const validSlotsForDay = getAutoSlotsForDate(date, selectedDoc.timeSlots);
+    const chosenSlot = validSlotsForDay.includes(timeSlot)
+      ? timeSlot
+      : validSlotsForDay.find(
+          (s) =>
+            !appointments.some(
+              (a) => a.doctorId === selectedDoc.id && a.date === date && a.timeSlot === s && a.status !== 'Cancelled'
+            )
+        ) || validSlotsForDay[0] || '09:00 AM';
+
     const created = addAppointment({
       patientName: patientName.trim(),
       patientPhone: patientPhone.trim(),
@@ -252,7 +265,7 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
       doctorName: selectedDoc.name,
       specialty: selectedDoc.specialty,
       date,
-      timeSlot: timeSlot || selectedDoc.timeSlots[0] || '10:00 AM',
+      timeSlot: chosenSlot,
       reason: reason.trim() || 'General consultation',
       status: 'Confirmed',
       source,
@@ -829,30 +842,74 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
             </div>
           </div>
 
-          {selectedDoc && (
-            <div>
-              <label className="label">Pick Open Time Slot</label>
-              <div className="flex flex-wrap gap-2">
-                {(selectedDoc.timeSlots?.length
-                  ? selectedDoc.timeSlots
-                  : ['09:30 AM', '11:00 AM', '12:30 PM', '03:30 PM', '05:00 PM', '06:30 PM']
-                ).map((slot) => (
-                  <button
-                    key={slot}
-                    type="button"
-                    onClick={() => setTimeSlot(slot)}
-                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                      (timeSlot || selectedDoc.timeSlots?.[0] || '09:30 AM') === slot
+          {selectedDoc && (() => {
+            const autoSlots = getAutoSlotsForDate(date, selectedDoc.timeSlots);
+            const bookedSet = new Set(
+              appointments
+                .filter(
+                  (a) =>
+                    a.doctorId === selectedDoc.id &&
+                    a.date === date &&
+                    a.status !== 'Cancelled'
+                )
+                .map((a) => a.timeSlot)
+            );
+            const morningSlots = autoSlots.filter((s) => !isSlotInEvening(s));
+            const eveningSlots = autoSlots.filter((s) => isSlotInEvening(s));
+            const sunday = isSundayDate(date);
+            const activeSlot = autoSlots.includes(timeSlot)
+              ? timeSlot
+              : autoSlots.find((s) => !bookedSet.has(s)) || autoSlots[0] || '';
+            const renderSlotBtn = (slot: string) => {
+              const isBooked = bookedSet.has(slot);
+              const isSelected = activeSlot === slot && !isBooked;
+              return (
+                <button
+                  key={slot}
+                  type="button"
+                  disabled={isBooked}
+                  onClick={() => setTimeSlot(slot)}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    isBooked
+                      ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through dark:border-slate-800 dark:bg-slate-900 dark:text-slate-600'
+                      : isSelected
                         ? 'border-brand-600 bg-brand-600 text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                    }`}
-                  >
-                    {slot}
-                  </button>
-                ))}
+                  }`}
+                >
+                  {slot}
+                </button>
+              );
+            };
+            return (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="label mb-0">
+                    Auto Time Slots {sunday ? '(Sunday: 10 AM – 2 PM)' : '(Morning 9–2 • Evening 3–8)'}
+                  </label>
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {autoSlots.length - bookedSet.size} open
+                  </span>
+                </div>
+                {morningSlots.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                      Morning Shift
+                    </p>
+                    <div className="flex flex-wrap gap-2">{morningSlots.map(renderSlotBtn)}</div>
+                  </div>
+                )}
+                {eveningSlots.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                      Evening Shift
+                    </p>
+                    <div className="flex flex-wrap gap-2">{eveningSlots.map(renderSlotBtn)}</div>
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           <div className="grid gap-3.5 sm:grid-cols-2">
             <div>

@@ -35,6 +35,7 @@ import { Modal, SectionHeader, SensitiveText, StatCard, StatusBadge } from '../s
 import {
   exportToCsv,
   formatDateReadable,
+  getAutoSlotsForDate,
   getClinicMapUrl,
   getDoctorUniqueId,
   getUserUniqueId,
@@ -190,7 +191,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
     patientAllergies: '',
     problem: '',
     doctorId: doctors[0]?.id || 'doc-1',
-    timeSlot: doctors[0]?.timeSlots[0] || '10:00 AM',
+    timeSlot: getAutoSlotsForDate(todayIso(), doctors[0]?.timeSlots)[0] || '09:00 AM',
     paymentMode: 'Cash (Pay at Clinic)' as 'Cash (Pay at Clinic)' | 'Online Payment (UPI)',
     paymentRef: '',
   });
@@ -1576,7 +1577,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
       doctorName: doc.name,
       specialty: doc.specialty,
       date: todayIso(),
-      timeSlot: intakeForm.timeSlot || doc.timeSlots[0] || '10:00 AM',
+      timeSlot: intakeForm.timeSlot || getAutoSlotsForDate(todayIso(), doc.timeSlots)[0] || '09:00 AM',
       reason: reasonText,
       status: intakeForm.intakeType === 'Emergency' ? 'Checked-In' : 'Confirmed',
       source: 'Walk-In',
@@ -1880,7 +1881,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                     setIntakeForm((f) => ({
                       ...f,
                       doctorId: e.target.value,
-                      timeSlot: nextDoc?.timeSlots[0] || f.timeSlot,
+                      timeSlot: getAutoSlotsForDate(todayIso(), nextDoc?.timeSlots)[0] || f.timeSlot,
                     }));
                   }}
                 >

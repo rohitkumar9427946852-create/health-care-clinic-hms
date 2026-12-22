@@ -17,7 +17,7 @@ import {
   WHATSAPP_TEMPLATES,
 } from '../data/automationData';
 import { Doctor } from '../types';
-import { interpolateTemplate, todayIso } from '../utils';
+import { getAutoSlotsForDate, interpolateTemplate, todayIso } from '../utils';
 import { SectionHeader, StatusBadge } from '../shared/UI';
 
 export type AutoTab = 'simulator' | 'workflows' | 'templates' | 'errors';
@@ -104,7 +104,7 @@ export const AutomationView: React.FC<{ initialTab?: AutoTab }> = ({ initialTab 
         id: `b-${Date.now()}`,
         sender: 'bot',
         text: `Great choice! ${doc.name} (${doc.specialty}, ${settings.currency}${doc.fee}) has open slots for ${todayIso()}.\n\nTap a slot to book instantly & add to Google Calendar:`,
-        buttons: doc.timeSlots.slice(0, 5).map((s) => ({ label: s, value: `slot:${s}` })),
+        buttons: getAutoSlotsForDate(todayIso(), doc.timeSlots).slice(0, 6).map((s) => ({ label: s, value: `slot:${s}` })),
         time: nowTime(),
       };
       setMessages((prev) => [...prev, userMsg, botMsg]);
@@ -134,7 +134,7 @@ export const AutomationView: React.FC<{ initialTab?: AutoTab }> = ({ initialTab 
             id: `b-${Date.now()}`,
             sender: 'bot',
             text: `⚠️ Sorry, ${slot} with ${pickedDoctor.name} is already booked. Please choose another open slot:`,
-            buttons: pickedDoctor.timeSlots.map((s) => ({ label: s, value: `slot:${s}` })),
+            buttons: getAutoSlotsForDate(todayIso(), pickedDoctor.timeSlots).slice(0, 8).map((s) => ({ label: s, value: `slot:${s}` })),
             time: nowTime(),
           },
         ]);

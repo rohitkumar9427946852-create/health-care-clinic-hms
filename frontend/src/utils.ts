@@ -89,7 +89,7 @@ export function getUserUniqueId(user?: { id?: string; role?: string; linkedDocto
   if (!user) return 'HCC-USR-000';
   if (user.uniqueCode) return user.uniqueCode;
   if (user.linkedDoctorId) return getDoctorUniqueId(user.linkedDoctorId);
-  if (user.id === 'usr-admin') return 'HCC-DOC-001';
+  if (user.id === 'usr-admin') return 'HCC-ADM-001';
   if (user.id === 'usr-doc') return 'HCC-DOC-002';
   if (user.id === 'usr-doc-santosh') return 'HCC-DOC-003';
   if (user.id === 'usr-staff') return 'HCC-STF-001';
@@ -537,4 +537,74 @@ export function exportToCsv(filename: string, headers: string[], rows: (string |
 
 export function interpolateTemplate(body: string, vars: Record<string, string>): string {
   return body.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || `{{${key}}}`);
+}
+
+// Official Health Care Clinic slot schedule:
+// Mon–Sat: Morning 9:00 AM – 2:00 PM | Evening 3:00 PM – 8:00 PM (2:00–3:00 PM lunch break)
+// Sunday:  10:00 AM – 2:00 PM only
+export const CLINIC_ALL_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export const CLINIC_MORNING_SLOTS = [
+  '09:00 AM',
+  '09:30 AM',
+  '10:00 AM',
+  '10:30 AM',
+  '11:00 AM',
+  '11:30 AM',
+  '12:00 PM',
+  '12:30 PM',
+  '01:00 PM',
+  '01:30 PM',
+];
+
+export const CLINIC_EVENING_SLOTS = [
+  '03:00 PM',
+  '03:30 PM',
+  '04:00 PM',
+  '04:30 PM',
+  '05:00 PM',
+  '05:30 PM',
+  '06:00 PM',
+  '06:30 PM',
+  '07:00 PM',
+  '07:30 PM',
+];
+
+export const CLINIC_WEEKDAY_SLOTS = [...CLINIC_MORNING_SLOTS, ...CLINIC_EVENING_SLOTS];
+
+export const CLINIC_SUNDAY_SLOTS = [
+  '10:00 AM',
+  '10:30 AM',
+  '11:00 AM',
+  '11:30 AM',
+  '12:00 PM',
+  '12:30 PM',
+  '01:00 PM',
+  '01:30 PM',
+];
+
+export function isSundayDate(isoDate?: string): boolean {
+  if (!isoDate) return false;
+  const d = new Date(isoDate + (isoDate.length === 10 ? 'T00:00:00' : ''));
+  return !Number.isNaN(d.getTime()) && d.getDay() === 0;
+}
+
+export function isSlotInEvening(slot: string): boolean {
+  const m = String(slot || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!m) return false;
+  let hr = Number(m[1]);
+  const ampm = m[3].toUpperCase();
+  if (ampm === 'PM' && hr !== 12) hr += 12;
+  if (ampm === 'AM' && hr === 12) hr = 0;
+  return hr >= 14;
+}
+
+export function getAutoSlotsForDate(isoDate?: string, customDoctorSlots?: string[]): string[] {
+  if (isSundayDate(isoDate)) {
+    return CLINIC_SUNDAY_SLOTS;
+  }
+  const cleanCustom = (customDoctorSlots || []).filter(Boolean);
+  // If doctor already has custom slots configured, honor them; otherwise auto-use full official clinic slots
+  if (cleanCustom.length >= 6) return cleanCustom;
+  return CLINIC_WEEKDAY_SLOTS;
 }
