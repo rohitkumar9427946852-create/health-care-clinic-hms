@@ -418,26 +418,29 @@ export const AppShell: React.FC<AppShellProps> = ({
               </button>
               <div className="flex min-w-0 items-center gap-2.5 text-sm">
                 {activeSection === 'dashboard' ? (
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white lg:hidden">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white lg:hidden">
                       <Activity className="h-4 w-4" />
                     </span>
-                    <span className="truncate text-base font-extrabold tracking-tight text-slate-900 sm:text-lg dark:text-white">
-                      {settings.clinicName}
-                    </span>
-                    <span className="hidden rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-200 md:inline-flex dark:bg-brand-900/40 dark:text-brand-300 dark:ring-brand-800">
-                      A Complete Health Care
-                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-base font-extrabold leading-tight tracking-tight text-slate-900 sm:text-lg dark:text-white">
+                        {settings.clinicName}
+                      </p>
+                      <p className="truncate text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400">
+                        {settings.workingHours}
+                      </p>
+                    </div>
                   </div>
                 ) : (
-                  <span className="truncate font-semibold text-slate-900 dark:text-white">
-                    {currentItem?.label}
-                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold leading-tight text-slate-900 dark:text-white">
+                      {currentItem?.label}
+                    </p>
+                    <p className="hidden truncate text-[11px] leading-tight text-slate-500 sm:block dark:text-slate-400">
+                      {settings.clinicName} • {settings.workingHours}
+                    </p>
+                  </div>
                 )}
-                <span className="hidden text-slate-300 xl:inline dark:text-slate-700">•</span>
-                <span className="hidden truncate text-xs text-slate-500 xl:inline dark:text-slate-400">
-                  {settings.workingHours}
-                </span>
               </div>
             </div>
 
