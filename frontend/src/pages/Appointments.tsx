@@ -62,8 +62,9 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
   const [patientEmail, setPatientEmail] = useState(currentUser?.role === 'patient' ? currentUser.email : '');
   const [source, setSource] = useState<LeadSource>('WhatsApp Bot');
   const [reason, setReason] = useState('');
-  const [paymentMode, setPaymentMode] = useState<'Pay at Clinic' | 'Online (UPI)'>('Pay at Clinic');
+  const [paymentMode, setPaymentMode] = useState<'' | 'Cash (Pay at Clinic)' | 'Online Payment (UPI)'>('');
   const [paymentRef, setPaymentRef] = useState('');
+  const [paymentError, setPaymentError] = useState('');
 
   React.useEffect(() => {
     if (preselectDoctorId) {
@@ -101,6 +102,11 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
   const handleBook = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDoc || !patientName.trim() || !patientPhone.trim()) return;
+    if (!paymentMode) {
+      setPaymentError('Please select either Cash or Online Payment to continue.');
+      return;
+    }
+    setPaymentError('');
     const created = addAppointment({
       patientName: patientName.trim(),
       patientPhone: patientPhone.trim(),
@@ -116,17 +122,13 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
       source,
       paymentMode,
       paymentStatus:
-        paymentMode === 'Online (UPI)'
-          ? paymentRef.trim()
-            ? 'Pending Verification'
-            : 'Pending Verification'
-          : 'Pay at Clinic',
-      paymentRef: paymentMode === 'Online (UPI)' ? paymentRef.trim() || undefined : undefined,
+        paymentMode === 'Online Payment (UPI)' ? 'Pending Verification' : 'Pay at Clinic',
+      paymentRef: paymentMode === 'Online Payment (UPI)' ? paymentRef.trim() || undefined : undefined,
       consultationFee: selectedDoc.fee,
     });
     setBookingModalOpen(false);
     setReason('');
-    setPaymentMode('Pay at Clinic');
+    setPaymentMode('');
     setPaymentRef('');
     setReceiptAppointment(created);
   };
@@ -543,41 +545,69 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
             <textarea className="input min-h-[75px]" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Brief note for the doctor..." />
           </div>
 
-          {/* Payment Option */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-800/40">
-            <div className="mb-2.5 flex items-center justify-between">
-              <label className="label mb-0">Payment Option</label>
-              <span className="text-xs font-extrabold text-brand-700 dark:text-brand-300">
+          {/* Required Payment Method Choice */}
+          <div className="rounded-xl border-2 border-brand-200 bg-brand-50/40 p-4 dark:border-brand-800 dark:bg-slate-800/60">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <label className="label mb-0 text-slate-900 dark:text-white">
+                Payment Method * (Select any one)
+              </label>
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold text-brand-700 ring-1 ring-brand-200 dark:bg-slate-900 dark:text-brand-300 dark:ring-brand-800">
                 Fee: {settings.currency}
                 {selectedDoc?.fee ?? 500}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => setPaymentMode('Pay at Clinic')}
-                className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                  paymentMode === 'Pay at Clinic'
-                    ? 'border-brand-600 bg-brand-600 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                onClick={() => {
+                  setPaymentMode('Cash (Pay at Clinic)');
+                  setPaymentError('');
+                }}
+                className={`flex items-center justify-between rounded-xl border-2 px-3.5 py-3 text-left text-xs font-bold transition ${
+                  paymentMode === 'Cash (Pay at Clinic)'
+                    ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
+                    : 'border-slate-200 bg-white text-slate-800 hover:border-brand-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
                 }`}
               >
-                Pay at Clinic
+                <span>
+                  <span className="block">Cash Payment</span>
+                  <span className={`block text-[10px] font-medium ${paymentMode === 'Cash (Pay at Clinic)' ? 'text-brand-100' : 'text-slate-400'}`}>
+                    Pay at clinic desk
+                  </span>
+                </span>
+                <span className="text-sm">{paymentMode === 'Cash (Pay at Clinic)' ? '●' : '○'}</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => setPaymentMode('Online (UPI)')}
-                className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                  paymentMode === 'Online (UPI)'
-                    ? 'border-emerald-600 bg-emerald-600 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                onClick={() => {
+                  setPaymentMode('Online Payment (UPI)');
+                  setPaymentError('');
+                }}
+                className={`flex items-center justify-between rounded-xl border-2 px-3.5 py-3 text-left text-xs font-bold transition ${
+                  paymentMode === 'Online Payment (UPI)'
+                    ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                    : 'border-slate-200 bg-white text-slate-800 hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
                 }`}
               >
-                Online Pay (UPI)
+                <span>
+                  <span className="block">Online Payment</span>
+                  <span className={`block text-[10px] font-medium ${paymentMode === 'Online Payment (UPI)' ? 'text-emerald-100' : 'text-slate-400'}`}>
+                    UPI / GPay / PhonePe / Paytm
+                  </span>
+                </span>
+                <span className="text-sm">{paymentMode === 'Online Payment (UPI)' ? '●' : '○'}</span>
               </button>
             </div>
 
-            {paymentMode === 'Online (UPI)' && (
+            {paymentError && (
+              <p className="mt-2 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+                {paymentError}
+              </p>
+            )}
+
+            {paymentMode === 'Online Payment (UPI)' && (
               <div className="mt-3 space-y-2.5">
                 {settings.upiId ? (
                   <a
@@ -585,11 +615,11 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
                   >
                     Pay {settings.currency}
-                    {selectedDoc?.fee ?? 500} via UPI App (GPay / PhonePe / Paytm)
+                    {selectedDoc?.fee ?? 500} Now via UPI App
                   </a>
                 ) : (
                   <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                    Clinic UPI ID abhi add nahi hui hai — Admin <strong>Profile & Settings → Clinic UPI ID</strong> mein daal sakte hain.
+                    Clinic UPI ID abhi add nahi hui hai — Admin <strong>Profile &amp; Settings → Clinic UPI ID</strong> mein daal sakte hain.
                   </p>
                 )}
                 <div>

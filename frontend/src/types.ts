@@ -89,7 +89,7 @@ export interface Appointment {
   reminder2hSent: boolean;
   followUpSent: boolean;
   reviewRequested: boolean;
-  paymentMode?: 'Pay at Clinic' | 'Online (UPI)';
+  paymentMode?: 'Pay at Clinic' | 'Cash (Pay at Clinic)' | 'Online (UPI)' | 'Online Payment (UPI)';
   paymentStatus?: 'Pay at Clinic' | 'Pending Verification' | 'Paid';
   paymentRef?: string;
   consultationFee?: number;
