@@ -508,7 +508,7 @@ const server = http.createServer(async (req, res) => {
       const body = await parseBody(req);
       const email = String(body.email || '').trim().toLowerCase();
       const users = mongoReady ? await models.UserModel.find().lean() : readJsonDb().users || [];
-      if (users.some((u) => String(u.email || '').toLowerCase() === email)) {
+      if (email && users.some((u) => String(u.email || '').toLowerCase() === email)) {
         return sendJson(res, 409, { ok: false, error: 'An account with this email already exists.' });
       }
       const safeRole = ['patient', 'doctor', 'staff'].includes(body.role) ? body.role : 'patient';

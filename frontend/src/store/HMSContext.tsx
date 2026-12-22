@@ -101,14 +101,11 @@ function loadState(): PersistedState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultPersistedState();
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
-    const hasCurrentAdmin =
-      Array.isArray(parsed.users) &&
-      parsed.users.some((u) => u.email?.toLowerCase() === 'admin@healthcareclinic.in');
-    if (!hasCurrentAdmin) return defaultPersistedState();
     const defaults = defaultPersistedState();
     return {
       ...defaults,
       ...parsed,
+      users: Array.isArray(parsed.users) && parsed.users.length ? parsed.users : defaults.users,
       attendance: Array.isArray(parsed.attendance) && parsed.attendance.length ? parsed.attendance : defaults.attendance,
       otSchedule: Array.isArray(parsed.otSchedule) && parsed.otSchedule.length ? parsed.otSchedule : defaults.otSchedule,
       salaries: Array.isArray(parsed.salaries) && parsed.salaries.length ? parsed.salaries : defaults.salaries,
@@ -145,10 +142,10 @@ interface HMSContextValue {
   dismissToast: (id: string) => void;
   toggleDarkMode: () => void;
   login: (email: string, password: string, remember?: boolean) => Promise<{ ok: boolean; error?: string }>;
-  register: (data: Omit<UserProfile, 'id' | 'createdAt' | 'lastLoginAt' | 'avatarColor'>) => {
+  register: (data: Omit<UserProfile, 'id' | 'createdAt' | 'lastLoginAt' | 'avatarColor'>) => Promise<{
     ok: boolean;
     error?: string;
-  };
+  }>;
   accountExists: (identifier: string) => boolean;
   resetPassword: (identifier: string, newPassword: string, otp?: string) => { ok: boolean; error?: string };
   logout: () => void;
@@ -333,17 +330,6 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [syncFromBackend]);
 
   useEffect(() => {
-    const hasCurrentAdmin = state.users.some(
-      (u) => u.email?.toLowerCase() === 'admin@healthcareclinic.in'
-    );
-    if (!hasCurrentAdmin) {
-      const fresh = defaultPersistedState();
-      setState(fresh);
-      setCurrentUser(null);
-      localStorage.removeItem(SESSION_KEY);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
-      return;
-    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -407,7 +393,6 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           sessionStorage.setItem(SESSION_KEY, updatedUser.id);
           localStorage.removeItem(SESSION_KEY);
         }
-        notify(`Welcome, ${updatedUser.name}`, `Signed in as ${updatedUser.role.toUpperCase()}`, 'success');
         return { ok: true };
       }
 
@@ -461,14 +446,13 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         sessionStorage.setItem(SESSION_KEY, updatedUser.id);
         localStorage.removeItem(SESSION_KEY);
       }
-      notify(`Welcome, ${updatedUser.name}`, `Signed in as ${updatedUser.role.toUpperCase()}`, 'success');
       return { ok: true };
     },
-    [state.users, notify]
+    [state.users]
   );
 
   const register = useCallback(
-    (data: Omit<UserProfile, 'id' | 'createdAt' | 'lastLoginAt' | 'avatarColor'>) => {
+    async (data: Omit<UserProfile, 'id' | 'createdAt' | 'lastLoginAt' | 'avatarColor'>) => {
       const cleanedEmail = data.email.trim().toLowerCase();
       if (cleanedEmail && state.users.some((u) => (u.email || '').toLowerCase() === cleanedEmail)) {
         return {
@@ -491,18 +475,16 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createdAt: todayIso(),
         lastLoginAt: new Date().toISOString(),
       };
-      setState((prev) => ({ ...prev, users: [newUser, ...prev.users] }));
-      void hmsApi.registerUser(newUser);
-      setCurrentUser(newUser);
+      // Update UI state & enter dashboard immediately, saving to database in parallel
+      const safeLocalUser: UserProfile = { ...newUser, password: '' };
+      setState((prev) => ({ ...prev, users: [safeLocalUser, ...prev.users] }));
       localStorage.setItem(SESSION_KEY, newUser.id);
-      notify(
-        `Account created — ID: ${newUser.uniqueCode}`,
-        'Use this Unique ID or Email anytime to access your private records.',
-        'success'
-      );
+      sessionStorage.removeItem(SESSION_KEY);
+      setCurrentUser(safeLocalUser);
+      void hmsApi.registerUser(newUser);
       return { ok: true };
     },
-    [state.users, notify]
+    [state.users]
   );
 
   const accountExists = useCallback(
