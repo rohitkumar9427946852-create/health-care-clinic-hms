@@ -8,6 +8,7 @@ import {
   EyeOff,
   KeyRound,
   Mail,
+  MapPin,
   Phone,
   ShieldCheck,
   UserCheck,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { UserRole } from '../types';
-import { isValidPhone10, sanitizePhone10 } from '../utils';
+import { getClinicMapUrl, isValidPhone10, sanitizePhone10 } from '../utils';
 
 export const LoginPage: React.FC = () => {
   const { login, register, accountExists, resetPassword, settings } = useHMS();
@@ -238,6 +239,15 @@ export const LoginPage: React.FC = () => {
           <Clock className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
           {settings.workingHours}
         </p>
+        <a
+          href={getClinicMapUrl(settings.address, settings.mapUrl)}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/90 px-4 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100 dark:border-brand-800 dark:bg-brand-950/50 dark:text-brand-300"
+        >
+          <MapPin className="h-3.5 w-3.5" />
+          {settings.address} • Open in Google Maps
+        </a>
       </main>
 
       {/* Clean Login / Register Popup Modal (Centered on Mobile & Desktop) */}

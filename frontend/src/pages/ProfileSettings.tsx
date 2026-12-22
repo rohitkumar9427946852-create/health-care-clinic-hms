@@ -36,6 +36,7 @@ export const ProfileSettingsView: React.FC = () => {
   const [googleCalendarId, setGoogleCalendarId] = useState(settings.googleCalendarId);
   const [n8nWebhookUrl, setN8nWebhookUrl] = useState(settings.n8nWebhookUrl);
   const [upiId, setUpiId] = useState(settings.upiId || '');
+  const [mapUrl, setMapUrl] = useState(settings.mapUrl || '');
 
   const canEditClinic = currentUser?.role === 'admin' || currentUser?.role === 'staff';
 
@@ -72,6 +73,7 @@ export const ProfileSettingsView: React.FC = () => {
       googleCalendarId,
       n8nWebhookUrl,
       upiId: upiId.trim(),
+      mapUrl: mapUrl.trim(),
     });
   };
 
@@ -264,8 +266,31 @@ export const ProfileSettingsView: React.FC = () => {
                 </div>
               </div>
               <div>
-                <label className="label">Address</label>
-                <input className="input" value={clinicAddress} onChange={(e) => setClinicAddress(e.target.value)} />
+                <label className="label">Full Hospital / Clinic Address (for Map &amp; Receipts)</label>
+                <input
+                  className="input"
+                  value={clinicAddress}
+                  onChange={(e) => setClinicAddress(e.target.value)}
+                  placeholder="Landmark, street, area, city, pin code"
+                />
+              </div>
+              <div>
+                <label className="label">Google Maps Location Link (Directions)</label>
+                <input
+                  type="url"
+                  className="input font-mono text-xs"
+                  value={mapUrl}
+                  onChange={(e) => setMapUrl(e.target.value)}
+                  placeholder="Paste Google Maps share link (optional)"
+                />
+                <a
+                  href={mapUrl.trim() || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(clinicAddress || 'Health Care Clinic')}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 inline-block text-[11px] font-semibold text-brand-600 hover:underline dark:text-brand-400"
+                >
+                  Open location on Google Maps →
+                </a>
               </div>
               <div>
                 <label className="label">Working Hours</label>

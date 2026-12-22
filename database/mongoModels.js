@@ -179,6 +179,7 @@ export function createModels(mongoose) {
       googleReviewUrl: String,
       n8nWebhookUrl: String,
       upiId: String,
+      mapUrl: String,
       timezone: { type: String, default: 'Asia/Kolkata' },
     },
     { timestamps: true }

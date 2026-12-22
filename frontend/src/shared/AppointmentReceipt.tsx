@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  MapPin,
   MessageCircle,
   Printer,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ import {
   downloadIcsFile,
   formatDateReadable,
   formatSourceLabel,
+  getClinicMapUrl,
 } from '../utils';
 import { Modal, StatusBadge } from './UI';
 
@@ -213,6 +215,15 @@ export const AppointmentReceiptModal: React.FC<AppointmentReceiptProps> = ({
             <p className="text-[11px] text-slate-400">
               {settings.workingHours} • {settings.phone}
             </p>
+            <a
+              href={getClinicMapUrl(settings.address, settings.mapUrl)}
+              target="_blank"
+              rel="noreferrer"
+              className="no-print inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:underline dark:text-brand-400"
+            >
+              <MapPin className="h-3 w-3" />
+              {settings.address} • Get Directions
+            </a>
           </div>
         </div>
 

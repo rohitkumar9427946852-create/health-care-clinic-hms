@@ -210,6 +210,7 @@ export interface ClinicSettings {
   googleReviewUrl: string;
   n8nWebhookUrl: string;
   upiId?: string;
+  mapUrl?: string;
   timezone: string;
 }
 

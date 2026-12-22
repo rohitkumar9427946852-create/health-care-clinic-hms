@@ -12,6 +12,7 @@ import {
   Forward,
   LogIn,
   LogOut,
+  MapPin,
   MessageSquareHeart,
   Phone,
   Plus,
@@ -34,6 +35,7 @@ import { Modal, SectionHeader, SensitiveText, StatCard, StatusBadge } from '../s
 import {
   exportToCsv,
   formatDateReadable,
+  getClinicMapUrl,
   getDoctorUniqueId,
   getUserUniqueId,
   maskPhone,
@@ -597,6 +599,14 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
               </a>
               <a href="tel:+918871531901" className="btn-secondary px-3 py-2 text-xs">
                 <Phone className="h-3.5 w-3.5" /> +91 88715 31901
+              </a>
+              <a
+                href={getClinicMapUrl(settings.address, settings.mapUrl)}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-primary px-3 py-2 text-xs"
+              >
+                <MapPin className="h-3.5 w-3.5" /> Clinic Location / Map
               </a>
             </div>
           </div>

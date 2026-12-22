@@ -108,6 +108,13 @@ export function normalizePhoneE164(phone: string): string {
   return `+${digits}`;
 }
 
+export function getClinicMapUrl(address?: string, mapUrl?: string): string {
+  const custom = (mapUrl || '').trim();
+  if (custom && /^https?:\/\//i.test(custom)) return custom;
+  const query = encodeURIComponent(address || 'Health Care Clinic Jabalpur MP');
+  return `https://www.google.com/maps/search/?api=1&query=${query}`;
+}
+
 export function buildGoogleCalendarUrl(apt: Appointment, clinicAddress: string): string {
   const [time, meridiem] = apt.timeSlot.split(' ');
   const [hStr, mStr] = (time || '09:00').split(':');
