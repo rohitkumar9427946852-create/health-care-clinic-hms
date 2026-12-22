@@ -41,6 +41,8 @@ import {
   getUserUniqueId,
   isRecordForDoctor,
   isRecordForPatient,
+  isSlotInEvening,
+  isSundayDate,
   maskPhone,
   maskText,
   resolveDoctorIdForUser,
@@ -1577,7 +1579,19 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
       doctorName: doc.name,
       specialty: doc.specialty,
       date: todayIso(),
-      timeSlot: intakeForm.timeSlot || getAutoSlotsForDate(todayIso(), doc.timeSlots)[0] || '09:00 AM',
+      timeSlot: (() => {
+        const dStr = todayIso();
+        const slots = getAutoSlotsForDate(dStr, doc.timeSlots);
+        const taken = new Set(
+          appointments
+            .filter((a) => a.doctorId === doc.id && a.date === dStr && a.status !== 'Cancelled')
+            .map((a) => a.timeSlot)
+        );
+        if (intakeForm.timeSlot && slots.includes(intakeForm.timeSlot) && !taken.has(intakeForm.timeSlot)) {
+          return intakeForm.timeSlot;
+        }
+        return slots.find((s) => !taken.has(s)) || slots[0] || '09:00 AM';
+      })(),
       reason: reasonText,
       status: intakeForm.intakeType === 'Emergency' ? 'Checked-In' : 'Confirmed',
       source: 'Walk-In',
@@ -1918,12 +1932,55 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                 </select>
               </div>
               <div>
-                <label className="label">Slot</label>
-                <input
-                  className="input"
-                  value={intakeForm.timeSlot}
-                  onChange={(e) => setIntakeForm((f) => ({ ...f, timeSlot: e.target.value }))}
-                />
+                <label className="label">
+                  Slot {isSundayDate(todayIso()) ? '(Sun 10–2)' : '(Auto)'}
+                </label>
+                {(() => {
+                  const intakeDoc = doctorMap.get(intakeForm.doctorId) || doctors[0];
+                  const intakeDate = todayIso();
+                  const allSlots = getAutoSlotsForDate(intakeDate, intakeDoc?.timeSlots);
+                  const booked = new Set(
+                    appointments
+                      .filter(
+                        (a) =>
+                          a.doctorId === intakeDoc?.id &&
+                          a.date === intakeDate &&
+                          a.status !== 'Cancelled'
+                      )
+                      .map((a) => a.timeSlot)
+                  );
+                  const morning = allSlots.filter((s) => !isSlotInEvening(s));
+                  const evening = allSlots.filter((s) => isSlotInEvening(s));
+                  const currentVal = allSlots.includes(intakeForm.timeSlot) && !booked.has(intakeForm.timeSlot)
+                    ? intakeForm.timeSlot
+                    : allSlots.find((s) => !booked.has(s)) || allSlots[0] || '09:00 AM';
+                  return (
+                    <select
+                      className="input"
+                      value={currentVal}
+                      onChange={(e) => setIntakeForm((f) => ({ ...f, timeSlot: e.target.value }))}
+                    >
+                      {morning.length > 0 && (
+                        <optgroup label={isSundayDate(intakeDate) ? 'Sunday (10 AM – 2 PM)' : 'Morning Shift (9 AM – 2 PM)'}>
+                          {morning.map((s) => (
+                            <option key={s} value={s} disabled={booked.has(s)}>
+                              {s} {booked.has(s) ? '(Booked)' : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {evening.length > 0 && (
+                        <optgroup label="Evening Shift (3 PM – 8 PM)">
+                          {evening.map((s) => (
+                            <option key={s} value={s} disabled={booked.has(s)}>
+                              {s} {booked.has(s) ? '(Booked)' : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+                  );
+                })()}
               </div>
             </div>
 
