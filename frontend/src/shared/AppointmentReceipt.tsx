@@ -228,7 +228,7 @@ export const AppointmentReceiptModal: React.FC<AppointmentReceiptProps> = ({
           onClick={() => downloadIcsFile(appointment, settings.address)}
           className="no-print btn-ghost w-full text-xs"
         >
-          Download Calendar Invite (.ics)
+          Save Reminder to Phone Calendar
         </button>
       </div>
     </Modal>

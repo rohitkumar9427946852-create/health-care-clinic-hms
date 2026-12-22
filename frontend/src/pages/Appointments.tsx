@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { Appointment, AppointmentStatus, LeadSource } from '../types';
-import { buildGoogleCalendarUrl, downloadIcsFile, exportToCsv, formatDateReadable, todayIso } from '../utils';
+import { buildGoogleCalendarUrl, downloadAppointmentReceipt, exportToCsv, formatDateReadable, todayIso } from '../utils';
 import { Modal, SectionHeader, StatusBadge } from '../shared/UI';
 import { AppointmentReceiptModal } from '../shared/AppointmentReceipt';
 
@@ -256,14 +256,26 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 <Calendar className="h-3 w-3 text-sky-600" />
-                GCal
+                Calendar
               </a>
               <button
                 type="button"
-                onClick={() => downloadIcsFile(apt, settings.address)}
+                onClick={() => {
+                  const doc = doctors.find((d) => d.id === apt.doctorId);
+                  downloadAppointmentReceipt(
+                    apt,
+                    getSerialFor(apt),
+                    settings.clinicName,
+                    settings.workingHours,
+                    settings.phone,
+                    doc?.room,
+                    doc ? `${settings.currency}${doc.fee}` : 'Pay at clinic'
+                  );
+                }}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
-                .ics
+                <Download className="h-3 w-3" />
+                Download Receipt
               </button>
               {canManage && (
                 <button
@@ -366,19 +378,31 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                        title="Open in Google Calendar"
+                        title="Add to Google Calendar"
                       >
                         <Calendar className="h-3 w-3 text-sky-600" />
-                        GCal
+                        Calendar
                         <ExternalLink className="h-2.5 w-2.5" />
                       </a>
                       <button
                         type="button"
-                        onClick={() => downloadIcsFile(apt, settings.address)}
+                        onClick={() => {
+                          const doc = doctors.find((d) => d.id === apt.doctorId);
+                          downloadAppointmentReceipt(
+                            apt,
+                            getSerialFor(apt),
+                            settings.clinicName,
+                            settings.workingHours,
+                            settings.phone,
+                            doc?.room,
+                            doc ? `${settings.currency}${doc.fee}` : 'Pay at clinic'
+                          );
+                        }}
                         className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                        title="Download .ics invite"
+                        title="Download Appointment Receipt"
                       >
-                        .ics
+                        <Download className="h-3 w-3" />
+                        Download Receipt
                       </button>
                       {canManage && (
                         <>

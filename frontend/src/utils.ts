@@ -110,6 +110,58 @@ export function downloadIcsFile(apt: Appointment, clinicAddress: string): void {
   URL.revokeObjectURL(url);
 }
 
+export function downloadAppointmentReceipt(
+  apt: Appointment,
+  serialNo: number,
+  clinicName: string,
+  clinicHours: string,
+  clinicPhone: string,
+  doctorRoom = 'Health Care Clinic',
+  feeText = 'Pay at clinic'
+): void {
+  const tokenText = `#${String(serialNo).padStart(2, '0')}`;
+  const content = [
+    `==========================================`,
+    `        ${clinicName.toUpperCase()}`,
+    `     "A Complete Health Care"`,
+    `     "Your Health is our priority"`,
+    `==========================================`,
+    `       APPOINTMENT RECEIPT / TOKEN`,
+    `------------------------------------------`,
+    `Booking ID        : ${apt.id}`,
+    `Token / Serial No.: ${tokenText}`,
+    `Status            : ${apt.status}`,
+    `------------------------------------------`,
+    `Patient Name      : ${apt.patientName}`,
+    `Mobile Number     : ${apt.patientPhone}`,
+    `Email             : ${apt.patientEmail || '—'}`,
+    `Reason            : ${apt.reason || 'General Consultation'}`,
+    `------------------------------------------`,
+    `Doctor            : ${apt.doctorName}`,
+    `Specialty         : ${apt.specialty}`,
+    `Chamber / Room    : ${doctorRoom}`,
+    `Date              : ${formatDateReadable(apt.date)}`,
+    `Time Slot         : ${apt.timeSlot}`,
+    `Consultation Fee  : ${feeText}`,
+    `Booked Via        : ${apt.source}`,
+    `------------------------------------------`,
+    `Timings: ${clinicHours}`,
+    `Phone  : ${clinicPhone}`,
+    ``,
+    `Note: कृपया बीमारी से जुड़े जाँच व पुराने इलाज`,
+    `का पर्चा / दवा यदि हो तो साथ में अवश्य लाएँ।`,
+    `==========================================`,
+  ].join('\n');
+
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Appointment_Receipt_${apt.id}_Token_${String(serialNo).padStart(2, '0')}.txt`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export function exportToCsv(filename: string, headers: string[], rows: (string | number | boolean | undefined)[][]): void {
   const escape = (val: string | number | boolean | undefined) => {
     const s = String(val ?? '');
