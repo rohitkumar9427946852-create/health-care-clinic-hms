@@ -689,12 +689,18 @@ export const LoginPage: React.FC = () => {
                     </div>
                     <div>
                       <label className="label">Blood Group</label>
-                      <input
+                      <select
                         className="input"
-                        placeholder="Optional"
                         value={bloodGroup}
                         onChange={(e) => setBloodGroup(e.target.value)}
-                      />
+                      >
+                        <option value="">Select (optional)</option>
+                        {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => (
+                          <option key={bg} value={bg}>
+                            {bg}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                     <div>
                       <label className="label">Insurance ID</label>
@@ -706,12 +712,16 @@ export const LoginPage: React.FC = () => {
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="label">Emergency Contact</label>
+                      <label className="label">Emergency / Attendant Contact ({emergencyContact.length}/10)</label>
                       <input
-                        className="input"
-                        placeholder="Name & phone (optional)"
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        pattern="[0-9]{10}"
+                        className="input tracking-wider"
+                        placeholder="10-digit contact (optional)"
                         value={emergencyContact}
-                        onChange={(e) => setEmergencyContact(e.target.value)}
+                        onChange={(e) => setEmergencyContact(sanitizePhone10(e.target.value))}
                       />
                     </div>
                   </div>

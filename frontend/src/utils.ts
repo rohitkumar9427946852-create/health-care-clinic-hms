@@ -38,6 +38,17 @@ export function generateId(prefix: string): string {
   return `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
+export function calcAgeFromDob(dob?: string): number | undefined {
+  if (!dob) return undefined;
+  const birth = new Date(dob);
+  if (Number.isNaN(birth.getTime())) return undefined;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age -= 1;
+  return age >= 0 && age <= 120 ? age : undefined;
+}
+
 export function sanitizePhone10(raw: string): string {
   let digits = String(raw || '').replace(/\D/g, '');
   if (digits.length === 12 && digits.startsWith('91')) {
@@ -385,12 +396,29 @@ export function downloadAppointmentReceipt(
 
     <table class="details">
       <tr><th>Patient Name</th><td><strong>${esc(apt.patientName)}</strong></td></tr>
+      ${
+        apt.patientAge || apt.patientGender || apt.patientBloodGroup
+          ? `<tr><th>Age / Gender / Blood Group</th><td>${esc(
+              [
+                apt.patientAge ? `${apt.patientAge} Years` : '',
+                apt.patientGender || '',
+                apt.patientBloodGroup ? `Blood: ${apt.patientBloodGroup}` : '',
+              ]
+                .filter(Boolean)
+                .join('  |  ')
+            )}</td></tr>`
+          : ''
+      }
       <tr><th>Mobile Number</th><td>${esc(apt.patientPhone)}</td></tr>
+      ${apt.emergencyContact ? `<tr><th>Emergency / Attendant Contact</th><td>${esc(apt.emergencyContact)}</td></tr>` : ''}
+      ${apt.patientAddress ? `<tr><th>Village / City / Area</th><td>${esc(apt.patientAddress)}</td></tr>` : ''}
+      <tr><th>Visit Type</th><td><strong>${esc(apt.visitType || 'New Visit')}</strong></td></tr>
       <tr><th>Consulting Doctor</th><td><strong>${esc(apt.doctorName)}</strong> (${esc(apt.specialty)})</td></tr>
       <tr><th>Chamber / Room</th><td>${esc(doctorRoom)}</td></tr>
       <tr><th>Appointment Date</th><td>${esc(formatDateReadable(apt.date))}</td></tr>
       <tr><th>Time Slot</th><td><strong>${esc(apt.timeSlot)}</strong></td></tr>
-      <tr><th>Reason / Notes</th><td>${esc(apt.reason || 'General Consultation')}</td></tr>
+      <tr><th>Reason / Symptoms</th><td>${esc(apt.reason || 'General Consultation')}</td></tr>
+      ${apt.patientAllergies ? `<tr><th>Known Allergies / History</th><td><strong>${esc(apt.patientAllergies)}</strong></td></tr>` : ''}
       <tr><th>Booked Via (Source)</th><td>${esc(formatSourceLabel(apt.source))}</td></tr>
       <tr><th>Consultation Fee</th><td><strong>${esc(feeText)}</strong></td></tr>
       <tr><th>Payment Details</th><td>${esc(paymentLine)}</td></tr>

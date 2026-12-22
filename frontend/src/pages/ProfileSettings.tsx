@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Building2, Eye, EyeOff, KeyRound, Moon, RotateCcw, Save, ShieldCheck, Sun, UserCheck } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
-import { getInitials, getUserUniqueId, isValidPhone10, sanitizePhone10 } from '../utils';
+import { calcAgeFromDob, getInitials, getUserUniqueId, isValidPhone10, sanitizePhone10 } from '../utils';
 import { SectionHeader } from '../shared/UI';
 
 export const ProfileSettingsView: React.FC = () => {
@@ -159,7 +159,9 @@ export const ProfileSettingsView: React.FC = () => {
               />
             </div>
             <div>
-              <label className="label">Date of Birth</label>
+              <label className="label">
+                Date of Birth {dob && calcAgeFromDob(dob) !== undefined ? `(${calcAgeFromDob(dob)} yrs)` : ''}
+              </label>
               <input type="date" className="input" value={dob} onChange={(e) => setDob(e.target.value)} />
             </div>
             <div>
@@ -175,7 +177,14 @@ export const ProfileSettingsView: React.FC = () => {
               <>
                 <div>
                   <label className="label">Blood Group</label>
-                  <input className="input" value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} placeholder="O+" />
+                  <select className="input" value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)}>
+                    <option value="">Select</option>
+                    {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => (
+                      <option key={bg} value={bg}>
+                        {bg}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="label">Insurance ID</label>

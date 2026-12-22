@@ -69,6 +69,8 @@ export type AppointmentStatus =
 
 export type LeadSource = 'WhatsApp Bot' | 'Website Form' | 'Instagram DM' | 'Walk-In' | 'Phone';
 
+export type VisitType = 'New Visit' | 'Follow-Up' | 'Emergency';
+
 export interface Appointment {
   id: string;
   serialNo?: number; // Daily sequential token / serial number per doctor & date
@@ -76,6 +78,13 @@ export interface Appointment {
   patientPhone: string;
   patientEmail: string;
   patientId?: string;
+  patientAge?: number;
+  patientGender?: 'Male' | 'Female' | 'Other';
+  patientBloodGroup?: string;
+  patientAddress?: string;
+  patientAllergies?: string;
+  emergencyContact?: string;
+  visitType?: VisitType;
   doctorId: string;
   doctorName: string;
   specialty: string;
@@ -134,6 +143,9 @@ export interface MedicalReport {
   patientName: string;
   patientEmail: string;
   patientPhone: string;
+  patientAge?: number;
+  patientGender?: 'Male' | 'Female' | 'Other';
+  patientBloodGroup?: string;
   doctorId: string;
   doctorName: string;
   title: string;

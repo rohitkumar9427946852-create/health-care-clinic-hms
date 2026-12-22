@@ -13,9 +13,10 @@ import {
   Star,
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
-import { Appointment, AppointmentStatus, LeadSource } from '../types';
+import { Appointment, AppointmentStatus, LeadSource, VisitType } from '../types';
 import {
   buildGoogleCalendarUrl,
+  calcAgeFromDob,
   downloadAppointmentReceipt,
   exportToCsv,
   formatDateReadable,
@@ -78,6 +79,30 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
     currentUser?.role === 'patient' ? sanitizePhone10(currentUser.phone) : ''
   );
   const [patientEmail, setPatientEmail] = useState(currentUser?.role === 'patient' ? currentUser.email : '');
+  const [patientAge, setPatientAge] = useState(
+    currentUser?.role === 'patient' && currentUser.dateOfBirth
+      ? String(calcAgeFromDob(currentUser.dateOfBirth) ?? '')
+      : ''
+  );
+  const [patientGender, setPatientGender] = useState<'Male' | 'Female' | 'Other'>(
+    currentUser?.role === 'patient' &&
+      (currentUser.gender === 'Male' || currentUser.gender === 'Female' || currentUser.gender === 'Other')
+      ? currentUser.gender
+      : 'Male'
+  );
+  const [patientBloodGroup, setPatientBloodGroup] = useState(
+    currentUser?.role === 'patient' ? currentUser.bloodGroup || '' : ''
+  );
+  const [patientAddress, setPatientAddress] = useState(
+    currentUser?.role === 'patient' ? currentUser.address || '' : ''
+  );
+  const [patientAllergies, setPatientAllergies] = useState(
+    currentUser?.role === 'patient' ? currentUser.medicalNotes || '' : ''
+  );
+  const [emergencyContact, setEmergencyContact] = useState(
+    currentUser?.role === 'patient' ? sanitizePhone10(currentUser.emergencyContact || '') : ''
+  );
+  const [visitType, setVisitType] = useState<VisitType>('New Visit');
   const [source, setSource] = useState<LeadSource>('WhatsApp Bot');
   const [reason, setReason] = useState('');
   const [paymentMode, setPaymentMode] = useState<'' | 'Cash (Pay at Clinic)' | 'Online Payment (UPI)'>('');
@@ -153,6 +178,13 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
       patientPhone: patientPhone.trim(),
       patientEmail: patientEmail.trim() || 'patient@example.com',
       patientId: currentUser?.role === 'patient' ? currentUser.id : undefined,
+      patientAge: patientAge ? Math.min(120, Math.max(0, Number(patientAge))) : undefined,
+      patientGender,
+      patientBloodGroup: patientBloodGroup || undefined,
+      patientAddress: patientAddress.trim() || undefined,
+      patientAllergies: patientAllergies.trim() || undefined,
+      emergencyContact: emergencyContact.length === 10 ? `+91 ${emergencyContact.slice(0, 5)} ${emergencyContact.slice(5)}` : undefined,
+      visitType,
       doctorId: selectedDoc.id,
       doctorName: selectedDoc.name,
       specialty: selectedDoc.specialty,
@@ -177,7 +209,27 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
   const handleExportSheetsCsv = () => {
     exportToCsv(
       'HealthCareClinic_Appointments.csv',
-      ['Token No.', 'Booking ID', 'Date', 'Time Slot', 'Patient Name', 'Mobile', 'Doctor', 'Source', 'Status', 'Payment Mode', 'Payment Status', 'UTR / Ref', 'Fee'],
+      [
+        'Token No.',
+        'Booking ID',
+        'Date',
+        'Time Slot',
+        'Patient Name',
+        'Age',
+        'Gender',
+        'Blood Group',
+        'Mobile',
+        'Area / City',
+        'Visit Type',
+        'Allergies / History',
+        'Doctor',
+        'Source',
+        'Status',
+        'Payment Mode',
+        'Payment Status',
+        'UTR / Ref',
+        'Fee',
+      ],
       visibleAppointments.map((a) => {
         const doc = doctors.find((d) => d.id === a.doctorId);
         return [
@@ -186,7 +238,13 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
           a.date,
           a.timeSlot,
           a.patientName,
+          a.patientAge ?? '',
+          a.patientGender ?? '',
+          a.patientBloodGroup ?? '',
           a.patientPhone,
+          a.patientAddress ?? '',
+          a.visitType ?? 'New Visit',
+          a.patientAllergies ?? '',
           a.doctorName,
           formatSourceLabel(a.source),
           a.status,
@@ -262,6 +320,28 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{apt.patientName}</p>
+                {(apt.patientAge || apt.patientGender || apt.patientBloodGroup || apt.visitType) && (
+                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    {[
+                      apt.patientAge ? `${apt.patientAge}Y` : '',
+                      apt.patientGender || '',
+                      apt.patientBloodGroup || '',
+                    ]
+                      .filter(Boolean)
+                      .join(' • ')}
+                    {apt.visitType && (
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                          apt.visitType === 'Emergency'
+                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
+                            : 'bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'
+                        }`}
+                      >
+                        {apt.visitType}
+                      </span>
+                    )}
+                  </p>
+                )}
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   <span className="font-bold text-brand-700 dark:text-brand-400">
                     Token #{String(getSerialFor(apt)).padStart(2, '0')}
@@ -389,6 +469,28 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
                 <tr key={apt.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                   <td className="px-4 py-3.5">
                     <p className="font-bold text-slate-900 dark:text-white">{apt.patientName}</p>
+                    {(apt.patientAge || apt.patientGender || apt.patientBloodGroup || apt.visitType) && (
+                      <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        {[
+                          apt.patientAge ? `${apt.patientAge}Y` : '',
+                          apt.patientGender || '',
+                          apt.patientBloodGroup || '',
+                        ]
+                          .filter(Boolean)
+                          .join(' • ')}
+                        {apt.visitType && (
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              apt.visitType === 'Emergency'
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
+                                : 'bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'
+                            }`}
+                          >
+                            {apt.visitType}
+                          </span>
+                        )}
+                      </p>
+                    )}
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       <span className="font-bold text-brand-700 dark:text-brand-400">
                         Token #{String(getSerialFor(apt)).padStart(2, '0')}
@@ -616,6 +718,96 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
                 required
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div>
+              <label className="label">Age (Years) *</label>
+              <input
+                type="number"
+                min={0}
+                max={120}
+                className="input"
+                value={patientAge}
+                onChange={(e) => setPatientAge(e.target.value)}
+                placeholder="e.g., 32"
+                required
+              />
+            </div>
+            <div>
+              <label className="label">Gender *</label>
+              <select
+                className="input"
+                value={patientGender}
+                onChange={(e) => setPatientGender(e.target.value as 'Male' | 'Female' | 'Other')}
+              >
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="label">Blood Group</label>
+              <select
+                className="input"
+                value={patientBloodGroup}
+                onChange={(e) => setPatientBloodGroup(e.target.value)}
+              >
+                <option value="">Unknown</option>
+                {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => (
+                  <option key={bg} value={bg}>
+                    {bg}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label">Visit Type *</label>
+              <select
+                className="input"
+                value={visitType}
+                onChange={(e) => setVisitType(e.target.value as VisitType)}
+              >
+                <option value="New Visit">New Visit</option>
+                <option value="Follow-Up">Follow-Up</option>
+                <option value="Emergency">Emergency</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <div>
+              <label className="label">Village / City / Area</label>
+              <input
+                className="input"
+                value={patientAddress}
+                onChange={(e) => setPatientAddress(e.target.value)}
+                placeholder="Area or city name"
+              />
+            </div>
+            <div>
+              <label className="label">Emergency / Attendant Phone ({emergencyContact.length}/10)</label>
+              <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[0-9]{10}"
+                className="input tracking-wider"
+                value={emergencyContact}
+                onChange={(e) => setEmergencyContact(sanitizePhone10(e.target.value))}
+                placeholder="Optional 10-digit"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="label">Known Allergies / Existing Conditions (BP, Sugar, Thyroid)</label>
+            <input
+              className="input"
+              value={patientAllergies}
+              onChange={(e) => setPatientAllergies(e.target.value)}
+              placeholder="Optional — helps doctor prescribe safely"
+            />
           </div>
           <div>
             <label className="label">Email (for portal reports & calendar invite)</label>

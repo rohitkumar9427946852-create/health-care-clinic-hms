@@ -62,7 +62,13 @@ export const AppointmentReceiptModal: React.FC<AppointmentReceiptProps> = ({
     `✅ *${settings.clinicName} — Appointment Receipt*\n\n` +
       `🎫 *Token / Serial No:* ${tokenText}\n` +
       `🆔 *Booking ID:* ${appointment.id}\n` +
-      `👤 *Patient:* ${appointment.patientName}\n` +
+      `👤 *Patient:* ${appointment.patientName}${
+        appointment.patientAge || appointment.patientGender
+          ? ` (${[appointment.patientAge ? `${appointment.patientAge}Y` : '', appointment.patientGender || ''].filter(Boolean).join(', ')})`
+          : ''
+      }\n` +
+      `${appointment.visitType ? `🏷️ *Visit:* ${appointment.visitType}\n` : ''}` +
+      `${appointment.patientBloodGroup ? `🩸 *Blood Group:* ${appointment.patientBloodGroup}\n` : ''}` +
       `👨‍⚕️ *Doctor:* ${appointment.doctorName}\n` +
       `📅 *Date:* ${formatDateReadable(appointment.date)}\n` +
       `⏰ *Slot:* ${appointment.timeSlot}\n` +
@@ -127,10 +133,32 @@ export const AppointmentReceiptModal: React.FC<AppointmentReceiptProps> = ({
             <div>
               <p className="text-[10px] font-semibold uppercase text-slate-400">Patient Name</p>
               <p className="mt-0.5 font-bold text-slate-900 dark:text-white">{appointment.patientName}</p>
+              {(appointment.patientAge || appointment.patientGender || appointment.patientBloodGroup) && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {[
+                    appointment.patientAge ? `${appointment.patientAge}Y` : '',
+                    appointment.patientGender || '',
+                    appointment.patientBloodGroup ? `Blood: ${appointment.patientBloodGroup}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </p>
+              )}
             </div>
             <div>
-              <p className="text-[10px] font-semibold uppercase text-slate-400">Mobile Number</p>
+              <p className="text-[10px] font-semibold uppercase text-slate-400">Mobile &amp; Visit Type</p>
               <p className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200">{appointment.patientPhone}</p>
+              {appointment.visitType && (
+                <span
+                  className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                    appointment.visitType === 'Emergency'
+                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
+                      : 'bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'
+                  }`}
+                >
+                  {appointment.visitType}
+                </span>
+              )}
             </div>
             <div>
               <p className="text-[10px] font-semibold uppercase text-slate-400">Doctor</p>
@@ -155,6 +183,21 @@ export const AppointmentReceiptModal: React.FC<AppointmentReceiptProps> = ({
           {appointment.reason && (
             <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
               <strong className="text-slate-700 dark:text-slate-200">Reason:</strong> {appointment.reason}
+              {appointment.patientAddress && (
+                <p className="mt-1">
+                  <strong className="text-slate-700 dark:text-slate-200">Area/City:</strong> {appointment.patientAddress}
+                </p>
+              )}
+              {appointment.emergencyContact && (
+                <p className="mt-1">
+                  <strong className="text-slate-700 dark:text-slate-200">Emergency Contact:</strong> {appointment.emergencyContact}
+                </p>
+              )}
+            </div>
+          )}
+          {appointment.patientAllergies && (
+            <div className="mt-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+              <strong>Allergies / Conditions:</strong> {appointment.patientAllergies}
             </div>
           )}
 

@@ -876,6 +876,16 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                       #{String(apt.serialNo || 1).padStart(2, '0')}
                     </span>
                     <span className="text-sm font-bold text-slate-900 dark:text-white">{apt.patientName}</span>
+                    {(apt.patientAge || apt.patientGender || apt.patientBloodGroup) && (
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        ({[apt.patientAge ? `${apt.patientAge}Y` : '', apt.patientGender || '', apt.patientBloodGroup || ''].filter(Boolean).join(', ')})
+                      </span>
+                    )}
+                    {apt.visitType === 'Emergency' && (
+                      <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        EMERGENCY
+                      </span>
+                    )}
                     <StatusBadge status={apt.status} />
                     <StatusBadge status={apt.paymentStatus || 'Pay at Clinic'} />
                   </div>
@@ -1100,12 +1110,33 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
                         <span className="text-sm font-bold text-slate-900 dark:text-white">
                           {apt.patientName}
                         </span>
+                        {(apt.patientAge || apt.patientGender || apt.patientBloodGroup) && (
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            ({[apt.patientAge ? `${apt.patientAge}Y` : '', apt.patientGender || '', apt.patientBloodGroup || ''].filter(Boolean).join(', ')})
+                          </span>
+                        )}
+                        {apt.visitType && (
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              apt.visitType === 'Emergency'
+                                ? 'bg-rose-600 text-white'
+                                : 'bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'
+                            }`}
+                          >
+                            {apt.visitType}
+                          </span>
+                        )}
                         <StatusBadge status={apt.status} />
                       </div>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {formatDateReadable(apt.date)} • {apt.timeSlot} •{' '}
                         <SensitiveText value={apt.patientPhone} maskedValue={maskPhone(apt.patientPhone)} /> • {apt.reason}
                       </p>
+                      {apt.patientAllergies && (
+                        <p className="mt-1 inline-block rounded bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+                          Allergy / History: {apt.patientAllergies}
+                        </p>
+                      )}
                       {apt.forwardedFromDoctorName && (
                         <p className="mt-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
                           Forwarded from {apt.forwardedFromDoctorName}

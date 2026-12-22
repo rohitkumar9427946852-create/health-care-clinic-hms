@@ -27,6 +27,9 @@ export const ReportsView: React.FC = () => {
   const [patientName, setPatientName] = useState('');
   const [patientEmail, setPatientEmail] = useState('');
   const [patientPhone, setPatientPhone] = useState('');
+  const [patientAge, setPatientAge] = useState('');
+  const [patientGender, setPatientGender] = useState<'Male' | 'Female' | 'Other'>('Male');
+  const [patientBloodGroup, setPatientBloodGroup] = useState('');
   const [doctorId, setDoctorId] = useState(doctors[0]?.id || '');
   const [status, setStatus] = useState<ReportStatus>('Normal');
   const [summary, setSummary] = useState('');
@@ -61,7 +64,10 @@ export const ReportsView: React.FC = () => {
     addReport({
       patientName: patientName.trim(),
       patientEmail: patientEmail.trim() || 'patient@healthcareclinic.in',
-      patientPhone: patientPhone.trim() || '+91 82698 28203',
+      patientPhone: patientPhone.length === 10 ? `+91 ${patientPhone.slice(0, 5)} ${patientPhone.slice(5)}` : '+91 82698 28203',
+      patientAge: patientAge ? Number(patientAge) : undefined,
+      patientGender,
+      patientBloodGroup: patientBloodGroup || undefined,
       doctorId: doc.id,
       doctorName: doc.name,
       title: title.trim(),
@@ -147,6 +153,11 @@ export const ReportsView: React.FC = () => {
         <th>Patient Name</th><td><strong>${esc(r.patientName)}</strong></td>
         <th>Mobile</th><td>${esc(r.patientPhone)}</td>
       </tr>
+      ${
+        r.patientAge || r.patientGender || r.patientBloodGroup
+          ? `<tr><th>Age / Gender</th><td>${esc([r.patientAge ? `${r.patientAge} Years` : '', r.patientGender || ''].filter(Boolean).join(' / ') || '—')}</td><th>Blood Group</th><td>${esc(r.patientBloodGroup || '—')}</td></tr>`
+          : ''
+      }
       <tr>
         <th>Report Title</th><td><strong>${esc(r.title)}</strong></td>
         <th>Category</th><td>${esc(r.category)}</td>
@@ -308,7 +319,22 @@ export const ReportsView: React.FC = () => {
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60">
               <div className="text-xs">
-                <p className="font-bold text-slate-900 dark:text-white">Patient: {activeReport.patientName}</p>
+                <p className="font-bold text-slate-900 dark:text-white">
+                  Patient: {activeReport.patientName}
+                  {(activeReport.patientAge || activeReport.patientGender || activeReport.patientBloodGroup) && (
+                    <span className="ml-2 font-medium text-slate-500 dark:text-slate-400">
+                      (
+                      {[
+                        activeReport.patientAge ? `${activeReport.patientAge}Y` : '',
+                        activeReport.patientGender || '',
+                        activeReport.patientBloodGroup || '',
+                      ]
+                        .filter(Boolean)
+                        .join(' • ')}
+                      )
+                    </span>
+                  )}
+                </p>
                 <p className="text-slate-500 dark:text-slate-400">
                   <SensitiveText value={activeReport.patientPhone} maskedValue={maskPhone(activeReport.patientPhone)} /> • {activeReport.patientEmail}
                 </p>
@@ -418,6 +444,45 @@ export const ReportsView: React.FC = () => {
                 onChange={(e) => setPatientPhone(sanitizePhone10(e.target.value))}
                 placeholder="10-digit number"
               />
+            </div>
+            <div>
+              <label className="label">Age (Years)</label>
+              <input
+                type="number"
+                min={0}
+                max={120}
+                className="input"
+                value={patientAge}
+                onChange={(e) => setPatientAge(e.target.value)}
+                placeholder="e.g., 35"
+              />
+            </div>
+            <div>
+              <label className="label">Gender</label>
+              <select
+                className="input"
+                value={patientGender}
+                onChange={(e) => setPatientGender(e.target.value as 'Male' | 'Female' | 'Other')}
+              >
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="label">Blood Group</label>
+              <select
+                className="input"
+                value={patientBloodGroup}
+                onChange={(e) => setPatientBloodGroup(e.target.value)}
+              >
+                <option value="">Unknown</option>
+                {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => (
+                  <option key={bg} value={bg}>
+                    {bg}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="label">Overall Status</label>
