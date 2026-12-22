@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { Appointment, AppointmentStatus, LeadSource, VisitType } from '../types';
+import { COMMON_SYMPTOMS_AND_DISEASES } from '../data/labCatalog';
 import {
   buildGoogleCalendarUrl,
   calcAgeFromDob,
@@ -22,6 +23,9 @@ import {
   formatDateReadable,
   formatSourceLabel,
   getDoctorUniqueId,
+  getUserUniqueId,
+  isRecordForDoctor,
+  isRecordForPatient,
   isValidPhone10,
   maskPhone,
   resolveDoctorIdForUser,
@@ -44,6 +48,7 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
 }) => {
   const {
     currentUser,
+    users,
     doctors,
     appointments,
     settings,
@@ -52,6 +57,10 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
     forwardAppointment,
     triggerReminder,
   } = useHMS();
+
+  const registeredPatients = useMemo(() => users.filter((u) => u.role === 'patient'), [users]);
+  const [selectedPatientId, setSelectedPatientId] = useState('');
+  const [suggestedDocId, setSuggestedDocId] = useState('');
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
@@ -123,10 +132,51 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
   const isDoctor = currentUser?.role === 'doctor';
   const canManage = currentUser?.role === 'admin' || currentUser?.role === 'staff' || isDoctor;
 
+  const handleSelectPatient = (uid: string) => {
+    setSelectedPatientId(uid);
+    const p = registeredPatients.find((u) => u.id === uid);
+    if (!p) return;
+    setPatientName(p.name);
+    setPatientPhone(sanitizePhone10(p.phone));
+    setPatientEmail(p.email);
+    const age = calcAgeFromDob(p.dateOfBirth);
+    setPatientAge(age !== undefined ? String(age) : '');
+    if (p.gender === 'Male' || p.gender === 'Female' || p.gender === 'Other') {
+      setPatientGender(p.gender);
+    }
+    setPatientBloodGroup(p.bloodGroup || '');
+    setPatientAddress(p.address || '');
+    setPatientAllergies(p.medicalNotes || '');
+    setEmergencyContact(sanitizePhone10(p.emergencyContact || ''));
+  };
+
+  const suggestDoctorForProblem = (problemText: string) => {
+    const q = problemText.toLowerCase();
+    const isPhysioOrNeuro = /knee|back|joint|muscle|bone|arthritis|sciatica|neck|cervical|paralysis|लकवा|nerve|burning|spine|physio|neuro/.test(q);
+    const targetDoc = isPhysioOrNeuro
+      ? doctors.find((d) => d.id === 'doc-2' || /neuro|physio/i.test(d.specialty))
+      : doctors.find((d) => d.id === 'doc-1' || /general/i.test(d.specialty));
+    if (targetDoc) {
+      setSuggestedDocId(targetDoc.id);
+      setDoctorId(targetDoc.id);
+      if (targetDoc.timeSlots[0]) setTimeSlot(targetDoc.timeSlots[0]);
+    }
+  };
+
   const openForwardModal = (apt: Appointment) => {
-    const altDoc = doctors.find((d) => d.id !== apt.doctorId);
+    const currDoc = doctors.find((d) => d.id === apt.doctorId);
+    const others = doctors.filter((d) => d.id !== apt.doctorId);
+    // Prioritize available & same-department backup doctors first
+    const ranked = [...others].sort((a, b) => {
+      const aAvail = a.status === 'Available' ? 1 : 0;
+      const bAvail = b.status === 'Available' ? 1 : 0;
+      if (aAvail !== bAvail) return bAvail - aAvail;
+      const aSame = currDoc && a.department === currDoc.department ? 1 : 0;
+      const bSame = currDoc && b.department === currDoc.department ? 1 : 0;
+      return bSame - aSame;
+    });
     setForwardingApt(apt);
-    setForwardDoctorId(altDoc?.id || '');
+    setForwardDoctorId(ranked[0]?.id || '');
     setForwardNote('');
   };
 
@@ -143,16 +193,9 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
     : undefined;
 
   const visibleAppointments = useMemo(() => {
-    const userPhone10 = (currentUser?.phone || '').replace(/\D/g, '').slice(-10);
     return appointments.filter((a) => {
-      if (isPatient) {
-        const emailMatch = a.patientEmail?.toLowerCase() === currentUser.email.toLowerCase();
-        const phoneMatch =
-          Boolean(userPhone10) &&
-          (a.patientPhone || '').replace(/\D/g, '').endsWith(userPhone10);
-        if (a.patientId !== currentUser.id && !emailMatch && !phoneMatch) return false;
-      }
-      if (isDoctor && doctorLinkedId && a.doctorId !== doctorLinkedId) return false;
+      if (isPatient && !isRecordForPatient(a, currentUser)) return false;
+      if (isDoctor && !isRecordForDoctor(a, doctorLinkedId, doctors)) return false;
       if (statusFilter !== 'All' && a.status !== statusFilter) return false;
       if (sourceFilter !== 'All' && a.source !== sourceFilter) return false;
       const q = search.trim().toLowerCase();
@@ -167,7 +210,7 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
       }
       return true;
     });
-  }, [appointments, currentUser, isPatient, isDoctor, doctorLinkedId, statusFilter, sourceFilter, search]);
+  }, [appointments, currentUser, isPatient, isDoctor, doctorLinkedId, doctors, statusFilter, sourceFilter, search]);
 
   const handleBook = (e: React.FormEvent) => {
     e.preventDefault();
@@ -185,11 +228,19 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
       return;
     }
     setPaymentError('');
+    const pickedPatient = registeredPatients.find((u) => u.id === selectedPatientId);
+    const assignedPatientId =
+      currentUser?.role === 'patient'
+        ? getUserUniqueId(currentUser)
+        : pickedPatient
+          ? getUserUniqueId(pickedPatient)
+          : `HCC-PT-${Math.floor(1000 + Math.random() * 9000)}`;
+
     const created = addAppointment({
       patientName: patientName.trim(),
       patientPhone: patientPhone.trim(),
       patientEmail: patientEmail.trim() || 'patient@example.com',
-      patientId: currentUser?.role === 'patient' ? currentUser.id : undefined,
+      patientId: assignedPatientId,
       patientAge: patientAge ? Math.min(120, Math.max(0, Number(patientAge))) : undefined,
       patientGender,
       patientBloodGroup: patientBloodGroup || undefined,
@@ -212,6 +263,8 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
       consultationFee: selectedDoc.fee,
     });
     setBookingModalOpen(false);
+    setSelectedPatientId('');
+    setSuggestedDocId('');
     setReason('');
     setPaymentMode('');
     setPaymentRef('');
@@ -670,8 +723,53 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
         subtitle="Automatically creates a Google Calendar event & appends a row to Google Sheets"
       >
         <form onSubmit={handleBook} className="space-y-4">
+          {!isPatient && (
+            <div className="rounded-xl border border-brand-200 bg-brand-50/40 p-3 dark:border-brand-800 dark:bg-brand-950/25">
+              <label className="label text-brand-800 dark:text-brand-300">
+                Patient Account / Unique ID (Leave blank for new walk-in Patient ID)
+              </label>
+              <select
+                className="input text-xs"
+                value={selectedPatientId}
+                onChange={(e) => handleSelectPatient(e.target.value)}
+              >
+                <option value="">+ New Walk-In Patient (Auto Unique Patient ID)</option>
+                {registeredPatients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {getUserUniqueId(p)} — {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div>
-            <label className="label">Select Doctor</label>
+            <label className="label">Problem / Symptom (Auto-suggests best doctor)</label>
+            <div className="flex flex-wrap gap-1.5">
+              {COMMON_SYMPTOMS_AND_DISEASES.slice(0, 14).map((sym) => (
+                <button
+                  key={sym}
+                  type="button"
+                  onClick={() => {
+                    setReason((prev) => (prev ? (prev.includes(sym) ? prev : `${prev}, ${sym}`) : sym));
+                    suggestDoctorForProblem(sym);
+                  }}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                    reason.includes(sym)
+                      ? 'bg-brand-600 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {sym}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="label">
+              Select Doctor {suggestedDocId && selectedDoc?.id === suggestedDocId ? '(Recommended for symptom)' : ''}
+            </label>
             <select
               className="input"
               value={doctorId}
@@ -683,11 +781,35 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
             >
               {doctors.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name} — {d.specialty} ({settings.currency}
-                  {d.fee})
+                  {d.name} ({getDoctorUniqueId(d.id)}) — {d.specialty} [{d.status}] • {settings.currency}
+                  {d.fee}
                 </option>
               ))}
             </select>
+            {selectedDoc && (selectedDoc.status === 'Off Duty' || selectedDoc.status === 'On Break') && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                <span>
+                  <strong>{selectedDoc.name}</strong> is currently <strong>{selectedDoc.status}</strong>. Route to an available backup doctor?
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {doctors
+                    .filter((d) => d.id !== selectedDoc.id && d.status === 'Available')
+                    .map((alt) => (
+                      <button
+                        key={alt.id}
+                        type="button"
+                        onClick={() => {
+                          setDoctorId(alt.id);
+                          setTimeSlot(alt.timeSlots[0] || '');
+                        }}
+                        className="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-700"
+                      >
+                        Assign {alt.name}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="grid gap-3.5 sm:grid-cols-2">

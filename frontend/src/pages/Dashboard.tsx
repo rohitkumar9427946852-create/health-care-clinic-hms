@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { NavSection } from '../types';
-import { formatDateReadable, resolveDoctorIdForUser, todayIso } from '../utils';
+import { formatDateReadable, isRecordForDoctor, isRecordForPatient, resolveDoctorIdForUser, todayIso } from '../utils';
 import { SectionHeader, StatCard, StatusBadge } from '../shared/UI';
 import { ClinicGallery } from '../shared/ClinicGallery';
 
@@ -30,28 +30,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
   const today = todayIso();
   const isPatient = currentUser?.role === 'patient';
   const isDoctor = currentUser?.role === 'doctor';
-  const userPhone10 = (currentUser?.phone || '').replace(/\D/g, '').slice(-10);
   const myDoctorId = isDoctor ? resolveDoctorIdForUser(currentUser, doctors) : undefined;
 
   const visibleAppointments = isPatient
-    ? appointments.filter(
-        (a) =>
-          a.patientId === currentUser.id ||
-          a.patientEmail?.toLowerCase() === currentUser.email.toLowerCase() ||
-          (Boolean(userPhone10) && (a.patientPhone || '').replace(/\D/g, '').endsWith(userPhone10))
-      )
+    ? appointments.filter((a) => isRecordForPatient(a, currentUser))
     : isDoctor
-      ? appointments.filter((a) => a.doctorId === myDoctorId)
+      ? appointments.filter((a) => isRecordForDoctor(a, myDoctorId, doctors))
       : appointments;
 
   const visibleReports = isPatient
-    ? reports.filter(
-        (r) =>
-          r.patientEmail?.toLowerCase() === currentUser.email.toLowerCase() ||
-          (Boolean(userPhone10) && (r.patientPhone || '').replace(/\D/g, '').endsWith(userPhone10))
-      )
+    ? reports.filter((r) => isRecordForPatient(r, currentUser))
     : isDoctor
-      ? reports.filter((r) => r.doctorId === myDoctorId)
+      ? reports.filter((r) => isRecordForDoctor(r, myDoctorId, doctors))
       : reports;
 
   const visibleFeedback = isDoctor

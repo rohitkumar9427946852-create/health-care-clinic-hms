@@ -32,7 +32,7 @@ import {
   INITIAL_SALARIES,
   INITIAL_USERS,
 } from '../data/clinicData';
-import { generateId, normalizePhoneE164, todayIso } from '../utils';
+import { generateId, getUserUniqueId, normalizePhoneE164, todayIso } from '../utils';
 import { hmsApi } from './api';
 
 interface ToastMessage {
@@ -343,21 +343,38 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const login = useCallback(
     (identifier: string, password: string, remember = true) => {
       const cleaned = identifier.trim().toLowerCase();
+      const cleanedUpper = identifier.trim().toUpperCase();
       const digits = identifier.replace(/\D/g, '');
-      const last10 = digits.length >= 10 ? digits.slice(-10) : '';
+      const last10 = digits.length >= 10 && !cleaned.startsWith('hcc-') ? digits.slice(-10) : '';
 
-      const found = state.users.find((u) => {
-        if (u.email.toLowerCase() === cleaned) return true;
-        if (last10) {
+      // First try exact Unique ID or Email match (always unambiguous!)
+      let found = state.users.find(
+        (u) =>
+          u.email.toLowerCase() === cleaned ||
+          getUserUniqueId(u).toUpperCase() === cleanedUpper ||
+          u.id.toUpperCase() === cleanedUpper
+      );
+
+      // If not matched by ID/email, check mobile number — block ambiguous multi-account matches!
+      if (!found && last10) {
+        const phoneMatches = state.users.filter((u) => {
           const userDigits = (u.phone || '').replace(/\D/g, '');
-          if (userDigits.endsWith(last10)) return true;
+          return userDigits.endsWith(last10);
+        });
+        if (phoneMatches.length > 1) {
+          return {
+            ok: false,
+            error:
+              'Multiple accounts share this mobile number. Please sign in using your Email or Unique ID (e.g., HCC-PT-xxxx / HCC-DOC-001) to keep each profile private.',
+          };
         }
-        return false;
-      });
+        found = phoneMatches[0];
+      }
+
       if (!found) {
         return {
           ok: false,
-          error: 'No account found with this mobile number or email. Please create an account.',
+          error: 'No account found with this Unique ID, email, or mobile number.',
         };
       }
       if (found.password !== password) {
@@ -404,6 +421,9 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         email: cleanedEmail,
         phone: normalizePhoneE164(data.phone) || data.phone,
         id: generateId('usr'),
+        uniqueCode: `HCC-${
+          data.role === 'doctor' ? 'DOC' : data.role === 'staff' ? 'STF' : data.role === 'admin' ? 'ADM' : 'PT'
+        }-${Math.floor(1000 + Math.random() * 9000)}`,
         avatarColor: ROLE_COLORS[data.role],
         createdAt: todayIso(),
         lastLoginAt: new Date().toISOString(),
@@ -412,7 +432,11 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       void hmsApi.registerUser(newUser);
       setCurrentUser(newUser);
       localStorage.setItem(SESSION_KEY, newUser.id);
-      notify('Account created & saved', 'Your profile details are stored securely for future visits.', 'success');
+      notify(
+        `Account created — ID: ${newUser.uniqueCode}`,
+        'Use this Unique ID or Email anytime to access your private records.',
+        'success'
+      );
       return { ok: true };
     },
     [state.users, notify]

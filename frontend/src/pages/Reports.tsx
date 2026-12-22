@@ -25,6 +25,7 @@ import {
   calcAgeFromDob,
   formatDateReadable,
   getUserUniqueId,
+  isRecordForPatient,
   maskPhone,
   resolveDoctorIdForUser,
   sanitizePhone10,
@@ -176,15 +177,8 @@ export const ReportsView: React.FC = () => {
   }, [symptomSearch]);
 
   const visibleReports = useMemo(() => {
-    const userPhone10 = (currentUser?.phone || '').replace(/\D/g, '').slice(-10);
     return reports.filter((r) => {
-      if (isPatient) {
-        const idMatch = Boolean(r.patientId) && r.patientId === myPatientUniqueId;
-        const emailMatch = r.patientEmail?.toLowerCase() === currentUser.email.toLowerCase();
-        const phoneMatch =
-          Boolean(userPhone10) && (r.patientPhone || '').replace(/\D/g, '').endsWith(userPhone10);
-        if (!idMatch && !emailMatch && !phoneMatch) return false;
-      }
+      if (isPatient && !isRecordForPatient(r, currentUser)) return false;
       // All doctors can see collected lab reports (with optional "My Patients Only" toggle)
       if (isDoctor && doctorScope === 'mine' && r.doctorId !== myDocId) return false;
       if (categoryFilter !== 'All' && r.category !== categoryFilter) return false;

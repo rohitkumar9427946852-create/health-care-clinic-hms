@@ -40,6 +40,8 @@ import {
   getUserUniqueId,
   maskPhone,
   maskText,
+  isRecordForDoctor,
+  isRecordForPatient,
   resolveDoctorIdForUser,
   sanitizePhone10,
   todayIso,
@@ -517,20 +519,10 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
   // 1. PATIENT WORKSPACE ("My Care")
   // =========================================================================
   if (currentUser.role === 'patient') {
-    const userPhone10 = (currentUser.phone || '').replace(/\D/g, '').slice(-10);
-    const myAppointments = appointments.filter(
-      (a) =>
-        a.patientId === currentUser.id ||
-        a.patientEmail?.toLowerCase() === currentUser.email.toLowerCase() ||
-        (userPhone10 && (a.patientPhone || '').replace(/\D/g, '').endsWith(userPhone10))
-    );
+    const myAppointments = appointments.filter((a) => isRecordForPatient(a, currentUser));
     const upcoming = myAppointments.filter((a) => a.status === 'Confirmed' || a.status === 'Checked-In');
     const nextVisit = upcoming[0];
-    const myReports = reports.filter(
-      (r) =>
-        r.patientEmail?.toLowerCase() === currentUser.email.toLowerCase() ||
-        (userPhone10 && (r.patientPhone || '').replace(/\D/g, '').endsWith(userPhone10))
-    );
+    const myReports = reports.filter((r) => isRecordForPatient(r, currentUser));
     const visitedDoctorIds = new Set(myAppointments.map((a) => a.doctorId));
 
     return (
@@ -997,7 +989,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
     const myDocId = resolveDoctorIdForUser(currentUser, doctors) || '__unassigned__';
     const myDoc = doctorMap.get(myDocId);
     const myPatients = appointments
-      .filter((a) => a.doctorId === myDocId)
+      .filter((a) => isRecordForDoctor(a, myDocId, doctors))
       .sort((a, b) => b.date.localeCompare(a.date));
     const myOT = showAllDoctorOT ? otSchedule : otSchedule.filter((o) => o.doctorId === myDocId);
     const mySalary = salaries.find((s) => s.userId === currentUser.id) || salaries[1];

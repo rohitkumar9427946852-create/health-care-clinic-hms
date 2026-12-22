@@ -125,6 +125,38 @@ export function resolveDoctorIdForUser(
   return user.role === 'doctor' ? '__unassigned__' : undefined;
 }
 
+export function isRecordForDoctor(
+  record: { doctorId?: string; doctorName?: string },
+  doctorId?: string,
+  doctors: { id: string; name: string }[] = []
+): boolean {
+  if (!doctorId || doctorId === '__unassigned__') return false;
+  if (record.doctorId === doctorId) return true;
+  if (!record.doctorId && record.doctorName) {
+    const docObj = doctors.find((d) => d.id === doctorId);
+    if (docObj && record.doctorName.trim().toLowerCase() === docObj.name.trim().toLowerCase()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isRecordForPatient(
+  record: { patientId?: string; patientEmail?: string },
+  user?: { id?: string; email?: string; role?: string; linkedDoctorId?: string; uniqueCode?: string } | null
+): boolean {
+  if (!user) return false;
+  const userUniqueId = getUserUniqueId(user);
+  // Primary: strict Unique Patient ID isolation (never mix two people using the same phone!)
+  if (record.patientId) {
+    return record.patientId === user.id || record.patientId === userUniqueId;
+  }
+  // Fallback ONLY for older records that have no patientId stored
+  const recEmail = (record.patientEmail || '').trim().toLowerCase();
+  const userEmail = (user.email || '').trim().toLowerCase();
+  return Boolean(recEmail && userEmail && recEmail === userEmail);
+}
+
 export function normalizePhoneE164(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (!digits) return '';

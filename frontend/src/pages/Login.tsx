@@ -501,7 +501,7 @@ export const LoginPage: React.FC = () => {
                     }`}
                   >
                     <Mail className="h-3.5 w-3.5" />
-                    Email
+                    Email / Unique ID
                   </button>
                 </div>
 
@@ -544,13 +544,13 @@ export const LoginPage: React.FC = () => {
                 ) : (
                   <div>
                     <label className="label" htmlFor="login-email">
-                      Email Address
+                      Email Address or Unique ID
                     </label>
                     <input
                       id="login-email"
-                      type="email"
+                      type="text"
                       className="input"
-                      placeholder="Enter your email address"
+                      placeholder="Enter Email or ID (e.g., HCC-PT-1234)"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
