@@ -76,7 +76,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
               <CalendarPlus className="h-4 w-4" />
               Book Appointment
             </button>
-            {isPatient || isDoctor ? (
+            {currentUser?.role === 'admin' ? (
+              <button type="button" onClick={() => onNavigate('workspace')} className="btn-secondary">
+                <UserPlus className="h-4 w-4 text-rose-500" />
+                Patient Intake Form
+              </button>
+            ) : isPatient || isDoctor ? (
               <button type="button" onClick={() => onNavigate('workspace')} className="btn-secondary">
                 <CalendarCheck2 className="h-4 w-4" />
                 {isPatient ? 'My Care & Helpline' : 'My Duty, Salary & OT'}

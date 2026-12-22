@@ -132,7 +132,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         ? { label: 'My Duty, Salary & OT', shortLabel: 'Duty & OT', mobileLabel: 'Duty & OT' }
         : currentUser?.role === 'staff'
           ? { label: 'Attendance & Desk', shortLabel: 'Attendance', mobileLabel: 'Duty' }
-          : { label: 'Staff, Salary & OT', shortLabel: 'Staff & OT', mobileLabel: 'Staff' };
+          : { label: 'Intake, Staff & OT', shortLabel: 'Intake & Staff', mobileLabel: 'Intake' };
 
   const role = currentUser?.role || 'patient';
 
@@ -141,7 +141,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       if (role === 'patient') return { label: 'My Care & Doctors', shortLabel: 'My Care' };
       if (role === 'doctor') return { label: 'My Duty, Salary & OT', shortLabel: 'Duty & OT' };
       if (role === 'staff') return { label: 'Attendance & Desk', shortLabel: 'Attendance' };
-      return { label: 'Staff, Salary & OT', shortLabel: 'Staff & OT' };
+      return { label: 'Intake, Staff & OT', shortLabel: 'Intake & Staff' };
     }
     if (id === 'appointments') {
       if (role === 'patient') return { label: 'My Appointments', shortLabel: 'My Visits' };
