@@ -6,6 +6,7 @@ import {
   Download,
   ExternalLink,
   MessageCircle,
+  ReceiptText,
   Search,
   Send,
   Star,
@@ -14,6 +15,7 @@ import { useHMS } from '../store/HMSContext';
 import { Appointment, AppointmentStatus, LeadSource } from '../types';
 import { buildGoogleCalendarUrl, downloadIcsFile, exportToCsv, formatDateReadable, todayIso } from '../utils';
 import { Modal, SectionHeader, StatusBadge } from '../shared/UI';
+import { AppointmentReceiptModal } from '../shared/AppointmentReceipt';
 
 interface AppointmentsViewProps {
   preselectDoctorId?: string | null;
@@ -39,6 +41,17 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [sourceFilter, setSourceFilter] = useState<string>('All');
+  const [receiptAppointment, setReceiptAppointment] = useState<Appointment | null>(null);
+
+  const getSerialFor = (apt: Appointment): number => {
+    if (apt.serialNo && apt.serialNo > 0) return apt.serialNo;
+    const sameDay = appointments
+      .filter((a) => a.doctorId === apt.doctorId && a.date === apt.date)
+      .slice()
+      .reverse();
+    const idx = sameDay.findIndex((a) => a.id === apt.id);
+    return idx >= 0 ? idx + 1 : 1;
+  };
 
   // Booking form state
   const [doctorId, setDoctorId] = useState(preselectDoctorId || doctors[0]?.id || '');
@@ -86,7 +99,7 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
   const handleBook = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDoc || !patientName.trim() || !patientPhone.trim()) return;
-    addAppointment({
+    const created = addAppointment({
       patientName: patientName.trim(),
       patientPhone: patientPhone.trim(),
       patientEmail: patientEmail.trim() || 'patient@example.com',
@@ -102,13 +115,15 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
     });
     setBookingModalOpen(false);
     setReason('');
+    setReceiptAppointment(created);
   };
 
   const handleExportSheetsCsv = () => {
     exportToCsv(
       'HealthCareClinic_Appointments_GoogleSheets.csv',
-      ['ID', 'Date', 'Slot', 'Patient', 'Phone', 'Email', 'Doctor', 'Specialty', 'Source', 'Status', 'CalendarSynced', 'Reminder24h', 'Reminder2h'],
+      ['Token', 'ID', 'Date', 'Slot', 'Patient', 'Phone', 'Email', 'Doctor', 'Specialty', 'Source', 'Status', 'CalendarSynced', 'Reminder24h', 'Reminder2h'],
       visibleAppointments.map((a) => [
+        `#${String(getSerialFor(a)).padStart(2, '0')}`,
         a.id,
         a.date,
         a.timeSlot,
@@ -190,7 +205,10 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{apt.patientName}</p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {apt.id} • {apt.patientPhone}
+                  <span className="font-bold text-brand-700 dark:text-brand-400">
+                    Token #{String(getSerialFor(apt)).padStart(2, '0')}
+                  </span>{' '}
+                  • {apt.id} • {apt.patientPhone}
                 </p>
               </div>
               <StatusBadge status={apt.status} />
@@ -223,6 +241,14 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
                   <option value="No-Show">No-Show</option>
                 </select>
               )}
+              <button
+                type="button"
+                onClick={() => setReceiptAppointment(apt)}
+                className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1.5 text-[11px] font-semibold text-brand-700 dark:bg-brand-900/30 dark:text-brand-300"
+              >
+                <ReceiptText className="h-3 w-3" />
+                Receipt
+              </button>
               <a
                 href={buildGoogleCalendarUrl(apt, settings.address)}
                 target="_blank"
@@ -279,7 +305,10 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
                   <td className="px-4 py-3.5">
                     <p className="font-bold text-slate-900 dark:text-white">{apt.patientName}</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {apt.id} • {apt.patientPhone}
+                      <span className="font-bold text-brand-700 dark:text-brand-400">
+                        Token #{String(getSerialFor(apt)).padStart(2, '0')}
+                      </span>{' '}
+                      • {apt.id} • {apt.patientPhone}
                     </p>
                     <p className="mt-0.5 max-w-[190px] truncate text-xs text-slate-400">{apt.reason}</p>
                   </td>
@@ -323,6 +352,15 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setReceiptAppointment(apt)}
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-brand-50 px-2 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-900/30 dark:text-brand-300"
+                        title="View / Print Appointment Receipt"
+                      >
+                        <ReceiptText className="h-3 w-3" />
+                        Receipt
+                      </button>
                       <a
                         href={buildGoogleCalendarUrl(apt, settings.address)}
                         target="_blank"
@@ -471,11 +509,20 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
               Cancel
             </button>
             <button type="submit" className="btn-primary">
-              Confirm & Sync to Calendar
+              Confirm & Get Receipt
             </button>
           </div>
         </form>
       </Modal>
+
+      {/* Auto-Opened / Anytime Printable Appointment Receipt Modal */}
+      <AppointmentReceiptModal
+        appointment={receiptAppointment}
+        doctor={doctors.find((d) => d.id === receiptAppointment?.doctorId)}
+        serialNo={receiptAppointment ? getSerialFor(receiptAppointment) : 1}
+        settings={settings}
+        onClose={() => setReceiptAppointment(null)}
+      />
     </div>
   );
 };

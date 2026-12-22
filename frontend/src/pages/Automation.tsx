@@ -133,7 +133,7 @@ export const AutomationView: React.FC<{ initialTab?: AutoTab }> = ({ initialTab 
       const botMsg: ChatMsg = {
         id: `b-${Date.now()}`,
         sender: 'bot',
-        text: `✅ Confirmed! (${booked.id})\n\n👨‍⚕️ ${pickedDoctor.name}\n📅 ${todayIso()} at ${slot}\n📍 ${pickedDoctor.room}\n\n• Added to Google Calendar (${booked.calendarEventId})\n• Logged to Google Sheets CRM\n• Auto-reminders scheduled (24h & 2h before)`,
+        text: `✅ Confirmed!\n\n🎫 Serial / Token No: #${String(booked.serialNo || 1).padStart(2, '0')}\n🆔 Booking ID: ${booked.id}\n👨‍⚕️ ${pickedDoctor.name}\n📅 ${todayIso()} at ${slot}\n📍 ${pickedDoctor.room}\n\n• Added to Google Calendar (${booked.calendarEventId})\n• Saved to MongoDB Atlas\n• Auto-reminders scheduled (24h & 2h before)`,
         buttons: [{ label: 'Book Another Slot', value: 'restart' }],
         time: nowTime(),
       };

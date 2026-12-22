@@ -59,6 +59,7 @@ export function createModels(mongoose) {
   const appointmentSchema = new mongoose.Schema(
     {
       id: { type: String, required: true, unique: true },
+      serialNo: { type: Number, default: 1 },
       patientName: { type: String, required: true },
       patientPhone: { type: String, required: true },
       patientEmail: String,

@@ -437,9 +437,27 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/appointments') {
       const body = await parseBody(req);
+      let computedSerial = Number(body.serialNo) || 0;
+      if (!computedSerial) {
+        if (mongoReady) {
+          const existingCount = await models.AppointmentModel.countDocuments({
+            doctorId: body.doctorId,
+            date: body.date,
+            status: { $ne: 'Cancelled' },
+          });
+          computedSerial = existingCount + 1;
+        } else {
+          const db = readJsonDb();
+          const existingCount = (db.appointments || []).filter(
+            (a) => a.doctorId === body.doctorId && a.date === body.date && a.status !== 'Cancelled'
+          ).length;
+          computedSerial = existingCount + 1;
+        }
+      }
       const apt = {
         id: body.id || makeId('APT'),
         ...body,
+        serialNo: computedSerial,
         patientPhone: normalizePhone(body.patientPhone),
         status: body.status || 'Confirmed',
         source: body.source || 'API',

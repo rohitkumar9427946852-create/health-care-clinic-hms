@@ -69,6 +69,7 @@ export type LeadSource = 'WhatsApp Bot' | 'Website Form' | 'Instagram DM' | 'Wal
 
 export interface Appointment {
   id: string;
+  serialNo?: number; // Daily sequential token / serial number per doctor & date
   patientName: string;
   patientPhone: string;
   patientEmail: string;

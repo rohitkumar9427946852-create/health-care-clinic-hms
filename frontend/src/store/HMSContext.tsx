@@ -486,10 +486,17 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         | 'createdAt'
       >
     ): Appointment => {
+      const sameDayDocs = state.appointments.filter(
+        (a) => a.doctorId === apt.doctorId && a.date === apt.date && a.status !== 'Cancelled'
+      );
+      const maxSerial = sameDayDocs.reduce((m, a, i) => Math.max(m, a.serialNo || i + 1), 0);
+      const nextSerial = maxSerial + 1;
+
       const newApt: Appointment = {
         ...apt,
         patientPhone: normalizePhoneE164(apt.patientPhone) || apt.patientPhone,
         id: generateId('APT'),
+        serialNo: nextSerial,
         calendarSynced: true,
         calendarEventId: `gcal_${Math.floor(10000 + Math.random() * 89999)}`,
         sheetSynced: true,
@@ -518,13 +525,13 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }));
       void hmsApi.createAppointment(newApt);
       notify(
-        'Appointment booked & synced',
-        `${newApt.timeSlot} with ${newApt.doctorName} added to Google Calendar & Sheets.`,
+        `Appointment booked — Token #${String(nextSerial).padStart(2, '0')}`,
+        `${newApt.id} • ${newApt.timeSlot} with ${newApt.doctorName}`,
         'success'
       );
       return newApt;
     },
-    [notify]
+    [state.appointments, notify]
   );
 
   const updateAppointmentStatus = useCallback(
