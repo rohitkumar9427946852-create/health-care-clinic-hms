@@ -543,8 +543,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentUser(null);
     localStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(SESSION_KEY);
-    notify('Signed out', 'Your saved details remain ready for your next login.', 'info');
-  }, [notify]);
+  }, []);
 
   const updateProfile = useCallback(
     (updates: Partial<UserProfile>) => {
