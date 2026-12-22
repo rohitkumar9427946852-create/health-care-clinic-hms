@@ -37,6 +37,9 @@ export const ProfileSettingsView: React.FC = () => {
   const [n8nWebhookUrl, setN8nWebhookUrl] = useState(settings.n8nWebhookUrl);
   const [upiId, setUpiId] = useState(settings.upiId || '');
   const [mapUrl, setMapUrl] = useState(settings.mapUrl || '');
+  const [instagramUrl, setInstagramUrl] = useState(settings.instagramUrl || '');
+  const [facebookUrl, setFacebookUrl] = useState(settings.facebookUrl || '');
+  const [youtubeUrl, setYoutubeUrl] = useState(settings.youtubeUrl || '');
 
   const canEditClinic = currentUser?.role === 'admin' || currentUser?.role === 'staff';
 
@@ -74,6 +77,9 @@ export const ProfileSettingsView: React.FC = () => {
       n8nWebhookUrl,
       upiId: upiId.trim(),
       mapUrl: mapUrl.trim(),
+      instagramUrl: instagramUrl.trim(),
+      facebookUrl: facebookUrl.trim(),
+      youtubeUrl: youtubeUrl.trim(),
     });
   };
 
@@ -321,6 +327,38 @@ export const ProfileSettingsView: React.FC = () => {
               <div>
                 <label className="label">n8n Production Webhook URL</label>
                 <input className="input font-mono text-xs" value={n8nWebhookUrl} onChange={(e) => setN8nWebhookUrl(e.target.value)} />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="label">Instagram URL</label>
+                  <input
+                    type="url"
+                    className="input text-xs"
+                    placeholder="https://instagram.com/..."
+                    value={instagramUrl}
+                    onChange={(e) => setInstagramUrl(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="label">Facebook URL</label>
+                  <input
+                    type="url"
+                    className="input text-xs"
+                    placeholder="https://facebook.com/..."
+                    value={facebookUrl}
+                    onChange={(e) => setFacebookUrl(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="label">YouTube URL</label>
+                  <input
+                    type="url"
+                    className="input text-xs"
+                    placeholder="https://youtube.com/..."
+                    value={youtubeUrl}
+                    onChange={(e) => setYoutubeUrl(e.target.value)}
+                  />
+                </div>
               </div>
               <button type="submit" className="btn-primary">
                 <Save className="h-4 w-4" />

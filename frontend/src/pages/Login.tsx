@@ -19,6 +19,7 @@ import { useHMS } from '../store/HMSContext';
 import { UserRole } from '../types';
 import { getClinicMapUrl, isValidPhone10, sanitizePhone10 } from '../utils';
 import { Footer } from '../layout/Footer';
+import { ClinicGallery } from '../shared/ClinicGallery';
 
 export const LoginPage: React.FC = () => {
   const { login, register, accountExists, resetPassword, settings } = useHMS();
@@ -250,6 +251,10 @@ export const LoginPage: React.FC = () => {
           {settings.address} • Open in Google Maps
         </a>
       </main>
+
+      <div className="relative z-10 pb-12">
+        <ClinicGallery onBookClick={() => openAuthModal('login')} />
+      </div>
 
       <Footer minimal />
 

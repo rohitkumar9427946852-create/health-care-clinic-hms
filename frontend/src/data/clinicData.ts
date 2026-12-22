@@ -35,6 +35,9 @@ export const INITIAL_CLINIC_SETTINGS: ClinicSettings = {
   n8nWebhookUrl: 'https://n8n.healthcareclinic.in/webhook/whatsapp-booking',
   upiId: '',
   mapUrl: '',
+  instagramUrl: '',
+  facebookUrl: '',
+  youtubeUrl: '',
   timezone: 'Asia/Kolkata',
 };
 

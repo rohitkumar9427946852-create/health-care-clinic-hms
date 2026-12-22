@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, Clock, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { Activity, Clock, Facebook, Instagram, Mail, MapPin, MessageCircle, Phone, Youtube } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { NavSection } from '../types';
 import { getClinicMapUrl } from '../utils';
@@ -185,6 +185,55 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, minimal = false }) =
                 <MessageCircle className="h-3.5 w-3.5" />
                 WhatsApp Helpline
               </a>
+
+              {/* Social Media Links */}
+              <div className="pt-2">
+                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Follow Us
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={settings.instagramUrl || 'https://www.instagram.com/'}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Instagram"
+                    title="Instagram"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-pink-600 transition hover:border-pink-400 hover:bg-pink-50 dark:border-slate-700 dark:text-pink-400 dark:hover:bg-pink-950/40"
+                  >
+                    <Instagram className="h-4 w-4" />
+                  </a>
+                  <a
+                    href={settings.facebookUrl || 'https://www.facebook.com/'}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Facebook"
+                    title="Facebook"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-blue-600 transition hover:border-blue-400 hover:bg-blue-50 dark:border-slate-700 dark:text-blue-400 dark:hover:bg-blue-950/40"
+                  >
+                    <Facebook className="h-4 w-4" />
+                  </a>
+                  <a
+                    href={settings.youtubeUrl || 'https://www.youtube.com/'}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="YouTube"
+                    title="YouTube"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-rose-600 transition hover:border-rose-400 hover:bg-rose-50 dark:border-slate-700 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                  >
+                    <Youtube className="h-4 w-4" />
+                  </a>
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="WhatsApp"
+                    title="WhatsApp"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-emerald-600 transition hover:border-emerald-400 hover:bg-emerald-50 dark:border-slate-700 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                  </a>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -180,6 +180,9 @@ export function createModels(mongoose) {
       n8nWebhookUrl: String,
       upiId: String,
       mapUrl: String,
+      instagramUrl: String,
+      facebookUrl: String,
+      youtubeUrl: String,
       timezone: { type: String, default: 'Asia/Kolkata' },
     },
     { timestamps: true }

@@ -18,6 +18,7 @@ import { useHMS } from '../store/HMSContext';
 import { NavSection } from '../types';
 import { formatDateReadable, getClinicMapUrl, resolveDoctorIdForUser, todayIso } from '../utils';
 import { SectionHeader, StatCard, StatusBadge } from '../shared/UI';
+import { ClinicGallery } from '../shared/ClinicGallery';
 
 interface DashboardViewProps {
   onNavigate: (section: NavSection) => void;
@@ -295,16 +296,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
               </div>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('automation')}
-            className="btn-secondary mt-4 w-full text-xs"
-          >
-            <TrendingUp className="h-3.5 w-3.5" />
-            Open n8n Blueprint & Bot Simulator
-          </button>
+          {isPatient || isDoctor ? (
+            <button
+              type="button"
+              onClick={() => onNavigate('workspace')}
+              className="btn-secondary mt-4 w-full text-xs"
+            >
+              <CalendarCheck2 className="h-3.5 w-3.5" />
+              {isPatient ? 'Open My Care & Helpline' : 'Open Duty, Salary & OT'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onNavigate('automation')}
+              className="btn-secondary mt-4 w-full text-xs"
+            >
+              <TrendingUp className="h-3.5 w-3.5" />
+              Open n8n Blueprint & Bot Simulator
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Interactive Clinic Facilities Gallery */}
+      <ClinicGallery compact onBookClick={() => onQuickBook()} />
     </div>
   );
 };

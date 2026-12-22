@@ -211,6 +211,9 @@ export interface ClinicSettings {
   n8nWebhookUrl: string;
   upiId?: string;
   mapUrl?: string;
+  instagramUrl?: string;
+  facebookUrl?: string;
+  youtubeUrl?: string;
   timezone: string;
 }
 
