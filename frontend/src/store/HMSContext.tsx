@@ -67,7 +67,7 @@ const defaultPersistedState = (): PersistedState => ({
   automationRules: INITIAL_AUTOMATION_RULES,
   automationLogs: INITIAL_AUTOMATION_LOGS,
   settings: INITIAL_CLINIC_SETTINGS,
-  darkMode: false,
+  darkMode: true,
 });
 
 function loadState(): PersistedState {
