@@ -118,14 +118,19 @@ const PortalRouter: React.FC = () => {
         />
       )}
       {activeSection === 'crm' &&
-        (currentUser.role === 'patient' ? (
+        (currentUser.role === 'patient' || currentUser.role === 'doctor' ? (
           <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
         ) : (
           <CRMView />
         ))}
       {activeSection === 'reports' && <ReportsView />}
       {activeSection === 'feedback' && <FeedbackView />}
-      {activeSection === 'automation' && <AutomationView initialTab={autoTab} />}
+      {activeSection === 'automation' &&
+        (currentUser.role === 'patient' || currentUser.role === 'doctor' ? (
+          <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
+        ) : (
+          <AutomationView initialTab={autoTab} />
+        ))}
       {activeSection === 'profile' && <ProfileSettingsView />}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </AppShell>

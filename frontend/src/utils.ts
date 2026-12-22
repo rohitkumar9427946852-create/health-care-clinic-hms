@@ -98,6 +98,33 @@ export function getUserUniqueId(user?: { id?: string; role?: string; linkedDocto
   return `HCC-${prefix}-${suffix}`;
 }
 
+export function resolveDoctorIdForUser(
+  user?: { id?: string; name?: string; email?: string; role?: string; linkedDoctorId?: string } | null,
+  doctors: { id: string; name: string; email?: string }[] = []
+): string | undefined {
+  if (!user) return undefined;
+  if (user.linkedDoctorId) return user.linkedDoctorId;
+  if (user.id === 'usr-admin') return 'doc-1';
+  if (user.id === 'usr-doc') return 'doc-2';
+  if (user.id === 'usr-doc-santosh') return 'doc-3';
+
+  const userEmail = (user.email || '').trim().toLowerCase();
+  const userName = (user.name || '').trim().toLowerCase().replace(/^dr\.?\s*/i, '');
+  const matched = doctors.find((d) => {
+    const docEmail = (d.email || '').trim().toLowerCase();
+    const docName = (d.name || '').trim().toLowerCase().replace(/^dr\.?\s*/i, '');
+    if (userEmail && docEmail && userEmail === docEmail) return true;
+    if (userEmail.includes('santosh') && docName.includes('santosh')) return true;
+    if (userName && docName && (docName === userName || docName.includes(userName) || userName.includes(docName))) {
+      return true;
+    }
+    return false;
+  });
+  if (matched) return matched.id;
+  // Never leak other doctors' data if a doctor account isn't linked yet
+  return user.role === 'doctor' ? '__unassigned__' : undefined;
+}
+
 export function normalizePhoneE164(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (!digits) return '';

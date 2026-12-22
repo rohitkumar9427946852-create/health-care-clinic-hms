@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { MedicalReport, ReportStatus } from '../types';
-import { formatDateReadable, maskPhone, sanitizePhone10, todayIso } from '../utils';
+import { formatDateReadable, maskPhone, resolveDoctorIdForUser, sanitizePhone10, todayIso } from '../utils';
 import { Modal, SectionHeader, SensitiveText, StatusBadge } from '../shared/UI';
 
 export const ReportsView: React.FC = () => {
@@ -36,7 +36,9 @@ export const ReportsView: React.FC = () => {
   const [fileName, setFileName] = useState('');
 
   const isPatient = currentUser?.role === 'patient';
-  const canUpload = currentUser?.role === 'admin' || currentUser?.role === 'doctor' || currentUser?.role === 'staff';
+  const isDoctor = currentUser?.role === 'doctor';
+  const myDocId = isDoctor ? resolveDoctorIdForUser(currentUser, doctors) : undefined;
+  const canUpload = currentUser?.role === 'admin' || isDoctor || currentUser?.role === 'staff';
 
   const visibleReports = useMemo(() => {
     const userPhone10 = (currentUser?.phone || '').replace(/\D/g, '').slice(-10);
@@ -49,6 +51,7 @@ export const ReportsView: React.FC = () => {
           (r.patientPhone || '').replace(/\D/g, '').endsWith(userPhone10);
         if (!emailMatch && !phoneMatch) return false;
       }
+      if (isDoctor && r.doctorId !== myDocId) return false;
       if (categoryFilter !== 'All' && r.category !== categoryFilter) return false;
       const q = search.trim().toLowerCase();
       if (
@@ -63,7 +66,7 @@ export const ReportsView: React.FC = () => {
       }
       return true;
     });
-  }, [reports, isPatient, currentUser, categoryFilter, search]);
+  }, [reports, isPatient, isDoctor, myDocId, currentUser, categoryFilter, search]);
 
   const handleUpload = (e: React.FormEvent) => {
     e.preventDefault();

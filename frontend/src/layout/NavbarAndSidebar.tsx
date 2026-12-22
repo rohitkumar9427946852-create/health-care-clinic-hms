@@ -61,16 +61,28 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'Patients & Leads',
         shortLabel: 'Leads CRM',
         icon: <Users className="h-[18px] w-[18px]" />,
-        roles: ['admin', 'staff', 'doctor'],
+        roles: ['admin', 'staff'],
       },
       { id: 'reports', label: 'Online Reports', shortLabel: 'Reports', icon: <FileText className="h-[18px] w-[18px]" /> },
-      { id: 'feedback', label: 'Feedback & Reviews', shortLabel: 'Feedback', icon: <MessageSquareHeart className="h-[18px] w-[18px]" /> },
+      {
+        id: 'feedback',
+        label: 'Feedback & Reviews',
+        shortLabel: 'Feedback',
+        icon: <MessageSquareHeart className="h-[18px] w-[18px]" />,
+        roles: ['admin', 'doctor', 'patient'],
+      },
     ],
   },
   {
     group: 'System',
     items: [
-      { id: 'automation', label: 'WhatsApp & n8n', shortLabel: 'Automation', icon: <Bot className="h-[18px] w-[18px]" /> },
+      {
+        id: 'automation',
+        label: 'WhatsApp & n8n',
+        shortLabel: 'Automation',
+        icon: <Bot className="h-[18px] w-[18px]" />,
+        roles: ['admin', 'staff'],
+      },
       { id: 'profile', label: 'Profile & Settings', shortLabel: 'Settings', icon: <UserCog className="h-[18px] w-[18px]" /> },
     ],
   },
@@ -97,15 +109,62 @@ export const AppShell: React.FC<AppShellProps> = ({
           ? { label: 'Attendance & Desk', shortLabel: 'Attendance', mobileLabel: 'Duty' }
           : { label: 'Staff, Salary & OT', shortLabel: 'Staff & OT', mobileLabel: 'Staff' };
 
+  const role = currentUser?.role || 'patient';
+
+  const getRoleLabel = (id: NavSection, fallback: { label: string; shortLabel: string }) => {
+    if (id === 'workspace') {
+      if (role === 'patient') return { label: 'My Care & Doctors', shortLabel: 'My Care' };
+      if (role === 'doctor') return { label: 'My Duty, Salary & OT', shortLabel: 'Duty & OT' };
+      if (role === 'staff') return { label: 'Attendance & Desk', shortLabel: 'Attendance' };
+      return { label: 'Staff, Salary & OT', shortLabel: 'Staff & OT' };
+    }
+    if (id === 'appointments') {
+      if (role === 'patient') return { label: 'My Appointments', shortLabel: 'My Visits' };
+      if (role === 'doctor') return { label: 'My Patient Queue', shortLabel: 'My Patients' };
+      return fallback;
+    }
+    if (id === 'reports') {
+      if (role === 'patient') return { label: 'My Lab Reports', shortLabel: 'My Reports' };
+      if (role === 'doctor') return { label: 'Patient Reports', shortLabel: 'Reports' };
+      return fallback;
+    }
+    if (id === 'feedback') {
+      if (role === 'doctor') return { label: 'My Patient Reviews', shortLabel: 'My Reviews' };
+      return fallback;
+    }
+    if (id === 'profile') {
+      if (role === 'patient') return { label: 'My Profile & Medical Info', shortLabel: 'My Profile' };
+      if (role === 'doctor') return { label: 'Doctor Profile & Password', shortLabel: 'Profile' };
+      return fallback;
+    }
+    return fallback;
+  };
+
+  const getGroupLabel = (group: string) => {
+    if (group === 'Overview') {
+      if (role === 'patient') return 'Patient Portal';
+      if (role === 'doctor') return 'Doctor Console';
+      if (role === 'staff') return 'Front Desk';
+      return 'Clinic Overview';
+    }
+    if (group === 'Clinical & CRM') {
+      if (role === 'patient') return 'Records & Feedback';
+      if (role === 'doctor') return 'Clinical Records';
+      if (role === 'staff') return 'Desk & Leads';
+      return 'Clinical & CRM';
+    }
+    return role === 'admin' ? 'Owner Controls' : 'Account';
+  };
+
   const visibleGroups = NAV_GROUPS.map((g) => ({
     ...g,
+    group: getGroupLabel(g.group),
     items: g.items
       .filter((item) => !item.roles || (currentUser && item.roles.includes(currentUser.role)))
-      .map((item) =>
-        item.id === 'workspace'
-          ? { ...item, label: roleWorkspaceLabel.label, shortLabel: roleWorkspaceLabel.shortLabel }
-          : item
-      ),
+      .map((item) => {
+        const custom = getRoleLabel(item.id, { label: item.label, shortLabel: item.shortLabel });
+        return { ...item, label: custom.label, shortLabel: custom.shortLabel };
+      }),
   })).filter((g) => g.items.length > 0);
 
   const allItems = visibleGroups.flatMap((g) => g.items);
@@ -140,12 +199,18 @@ export const AppShell: React.FC<AppShellProps> = ({
           { label: 'Salary & Payroll', sub: 'Edit & payslips', onClick: () => onSelect('workspace') },
           { label: 'OT / Procedure Board', sub: 'Schedule & rooms', onClick: () => onSelect('workspace') },
         ];
-      case 'dashboard':
-        return [
-          { label: 'Overview & KPIs', sub: 'Live clinic snapshot', onClick: () => onSelect('dashboard') },
+      case 'dashboard': {
+        const items: { label: string; sub?: string; onClick: () => void }[] = [
+          { label: 'Overview & KPIs', sub: role === 'doctor' ? 'My personal snapshot' : 'Live clinic snapshot', onClick: () => onSelect('dashboard') },
           { label: 'New Appointment', sub: 'Pick doctor & time slot', onClick: () => onQuickBook() },
-          { label: 'WhatsApp Bot', sub: '24/7 booking simulator', onClick: () => onOpenAutomationTab('simulator') },
         ];
+        if (role === 'admin' || role === 'staff') {
+          items.push({ label: 'WhatsApp Bot', sub: '24/7 booking simulator', onClick: () => onOpenAutomationTab('simulator') });
+        } else {
+          items.push({ label: role === 'patient' ? 'My Care & Helpline' : 'My Duty, Salary & OT', sub: 'Role workspace', onClick: () => onSelect('workspace') });
+        }
+        return items;
+      }
       case 'doctors':
         return [
           ...doctors.map((d) => ({

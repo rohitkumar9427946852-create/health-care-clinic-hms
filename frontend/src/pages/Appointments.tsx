@@ -24,6 +24,7 @@ import {
   getDoctorUniqueId,
   isValidPhone10,
   maskPhone,
+  resolveDoctorIdForUser,
   sanitizePhone10,
   todayIso,
 } from '../utils';
@@ -138,7 +139,7 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
   };
 
   const doctorLinkedId = isDoctor
-    ? currentUser?.linkedDoctorId || doctors.find((d) => d.name === currentUser?.name)?.id
+    ? resolveDoctorIdForUser(currentUser, doctors)
     : undefined;
 
   const visibleAppointments = useMemo(() => {
@@ -267,9 +268,27 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
   return (
     <div>
       <SectionHeader
-        badge="APPOINTMENTS & CALENDAR"
-        title="24/7 Booking & Automated Reminders"
-        description="Every booking syncs to Google Calendar (.ics & direct link), saves to Google Sheets CSV, and supports one-click WhatsApp reminders & review requests."
+        badge={
+          isDoctor
+            ? `DOCTOR QUEUE • ${getDoctorUniqueId(doctorLinkedId)}`
+            : isPatient
+              ? 'MY APPOINTMENTS'
+              : 'APPOINTMENTS & CALENDAR'
+        }
+        title={
+          isDoctor
+            ? `${currentUser?.name} — My Patient Queue`
+            : isPatient
+              ? 'My Visits & Booking Receipts'
+              : '24/7 Booking & Automated Reminders'
+        }
+        description={
+          isDoctor
+            ? 'Showing only patients assigned to your Doctor ID. Use Forward to transfer a patient to another specialist.'
+            : isPatient
+              ? 'View your confirmed appointments, token numbers, payment status, and printable receipts.'
+              : 'Every booking syncs to Google Calendar (.ics & direct link), saves to Google Sheets CSV, and supports one-click WhatsApp reminders & review requests.'
+        }
         actions={
           <>
             <button type="button" onClick={handleExportSheetsCsv} className="btn-secondary">

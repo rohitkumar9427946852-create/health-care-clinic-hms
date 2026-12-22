@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ExternalLink, MessageSquareHeart, Send, Star, ThumbsUp } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { FeedbackEntry } from '../types';
-import { formatDateReadable } from '../utils';
+import { formatDateReadable, resolveDoctorIdForUser } from '../utils';
 import { SectionHeader } from '../shared/UI';
 
 export const FeedbackView: React.FC = () => {
@@ -13,20 +13,27 @@ export const FeedbackView: React.FC = () => {
   const [comment, setComment] = useState('');
   const [filterDoc, setFilterDoc] = useState('All');
 
+  const isDoctor = currentUser?.role === 'doctor';
+  const myDocId = isDoctor ? resolveDoctorIdForUser(currentUser, doctors) : undefined;
+  const scopedFeedback = useMemo(
+    () => (isDoctor ? feedback.filter((f) => f.doctorId === myDocId) : feedback),
+    [feedback, isDoctor, myDocId]
+  );
+
   const avgRating = useMemo(() => {
-    if (!feedback.length) return 5.0;
-    return feedback.reduce((s, f) => s + f.rating, 0) / feedback.length;
-  }, [feedback]);
+    if (!scopedFeedback.length) return 5.0;
+    return scopedFeedback.reduce((s, f) => s + f.rating, 0) / scopedFeedback.length;
+  }, [scopedFeedback]);
 
   const ratingCounts = useMemo(() => {
     const map: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
-    feedback.forEach((f) => {
+    scopedFeedback.forEach((f) => {
       map[f.rating] = (map[f.rating] || 0) + 1;
     });
     return map;
-  }, [feedback]);
+  }, [scopedFeedback]);
 
-  const visible = feedback.filter((f) => filterDoc === 'All' || f.doctorId === filterDoc);
+  const visible = scopedFeedback.filter((f) => isDoctor || filterDoc === 'All' || f.doctorId === filterDoc);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,11 +87,11 @@ export const FeedbackView: React.FC = () => {
                     <Star key={s} className={`h-3.5 w-3.5 ${s <= Math.round(avgRating) ? 'fill-current' : 'text-slate-300'}`} />
                   ))}
                 </div>
-                <p className="mt-1 text-[11px] font-medium text-slate-500">{feedback.length} reviews</p>
+                <p className="mt-1 text-[11px] font-medium text-slate-500">{scopedFeedback.length} reviews</p>
               </div>
               <div className="flex-1 space-y-1.5">
                 {[5, 4, 3, 2, 1].map((star) => {
-                  const pct = feedback.length ? Math.round((ratingCounts[star] / feedback.length) * 100) : 0;
+                  const pct = scopedFeedback.length ? Math.round((ratingCounts[star] / scopedFeedback.length) * 100) : 0;
                   return (
                     <div key={star} className="flex items-center gap-2 text-xs">
                       <span className="w-4 font-semibold text-slate-600 dark:text-slate-300">{star}</span>
@@ -171,19 +178,23 @@ export const FeedbackView: React.FC = () => {
         {/* Right: Reviews Feed */}
         <div className="space-y-4 lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Recent Patient Reviews</h2>
-            <select
-              className="input w-auto py-2 text-xs"
-              value={filterDoc}
-              onChange={(e) => setFilterDoc(e.target.value)}
-            >
-              <option value="All">All Doctors</option>
-              {doctors.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              {isDoctor ? `Patient Reviews for ${currentUser?.name}` : 'Recent Patient Reviews'}
+            </h2>
+            {!isDoctor && (
+              <select
+                className="input w-auto py-2 text-xs"
+                value={filterDoc}
+                onChange={(e) => setFilterDoc(e.target.value)}
+              >
+                <option value="All">All Doctors</option>
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="space-y-3.5">

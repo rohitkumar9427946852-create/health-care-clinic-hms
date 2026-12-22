@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { NavSection } from '../types';
-import { formatDateReadable, getClinicMapUrl, todayIso } from '../utils';
+import { formatDateReadable, getClinicMapUrl, resolveDoctorIdForUser, todayIso } from '../utils';
 import { SectionHeader, StatCard, StatusBadge } from '../shared/UI';
 
 interface DashboardViewProps {
@@ -31,6 +31,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
   const isPatient = currentUser?.role === 'patient';
   const isDoctor = currentUser?.role === 'doctor';
   const userPhone10 = (currentUser?.phone || '').replace(/\D/g, '').slice(-10);
+  const myDoctorId = isDoctor ? resolveDoctorIdForUser(currentUser, doctors) : undefined;
 
   const visibleAppointments = isPatient
     ? appointments.filter(
@@ -39,8 +40,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
           a.patientEmail?.toLowerCase() === currentUser.email.toLowerCase() ||
           (Boolean(userPhone10) && (a.patientPhone || '').replace(/\D/g, '').endsWith(userPhone10))
       )
-    : isDoctor && currentUser.linkedDoctorId
-      ? appointments.filter((a) => a.doctorId === currentUser.linkedDoctorId)
+    : isDoctor
+      ? appointments.filter((a) => a.doctorId === myDoctorId)
       : appointments;
 
   const visibleReports = isPatient
@@ -49,12 +50,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
           r.patientEmail?.toLowerCase() === currentUser.email.toLowerCase() ||
           (Boolean(userPhone10) && (r.patientPhone || '').replace(/\D/g, '').endsWith(userPhone10))
       )
-    : reports;
+    : isDoctor
+      ? reports.filter((r) => r.doctorId === myDoctorId)
+      : reports;
+
+  const visibleFeedback = isDoctor
+    ? feedback.filter((f) => f.doctorId === myDoctorId)
+    : feedback;
 
   const todayCount = visibleAppointments.filter((a) => a.date === today && a.status !== 'Cancelled').length;
   const availableDoctors = doctors.filter((d) => d.status === 'Available').length;
-  const avgRating = feedback.length
-    ? (feedback.reduce((sum, f) => sum + f.rating, 0) / feedback.length).toFixed(1)
+  const avgRating = visibleFeedback.length
+    ? (visibleFeedback.reduce((sum, f) => sum + f.rating, 0) / visibleFeedback.length).toFixed(1)
     : '5.0';
   const activeWorkflows = automationRules.filter((r) => r.enabled).length;
   const newLeadsCount = leads.filter((l) => l.stage === 'New Lead').length;
@@ -98,10 +105,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
               <CalendarPlus className="h-4 w-4" />
               Book Appointment
             </button>
-            <button type="button" onClick={() => onNavigate('automation')} className="btn-secondary">
-              <Bot className="h-4 w-4" />
-              WhatsApp & n8n
-            </button>
+            {isPatient || isDoctor ? (
+              <button type="button" onClick={() => onNavigate('workspace')} className="btn-secondary">
+                <CalendarCheck2 className="h-4 w-4" />
+                {isPatient ? 'My Care & Helpline' : 'My Duty, Salary & OT'}
+              </button>
+            ) : (
+              <button type="button" onClick={() => onNavigate('automation')} className="btn-secondary">
+                <Bot className="h-4 w-4" />
+                WhatsApp & n8n
+              </button>
+            )}
           </>
         }
       />
@@ -125,10 +139,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
           onClick={() => onNavigate('doctors')}
         />
         <StatCard
-          label={isPatient ? 'My Online Reports' : 'Leads Captured (CRM)'}
-          value={isPatient ? visibleReports.length : leads.length}
+          label={isPatient ? 'My Online Reports' : isDoctor ? 'My Patient Reports' : 'Leads Captured (CRM)'}
+          value={isPatient || isDoctor ? visibleReports.length : leads.length}
           subtext={
-            isPatient
+            isPatient || isDoctor
               ? `${visibleReports.filter((r) => r.status === 'Needs Attention').length} needing review`
               : `${newLeadsCount} new from Instagram & Web`
           }

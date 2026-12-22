@@ -40,6 +40,7 @@ import {
   getUserUniqueId,
   maskPhone,
   maskText,
+  resolveDoctorIdForUser,
   sanitizePhone10,
   todayIso,
 } from '../utils';
@@ -992,7 +993,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
   // 3. DOCTOR WORKSPACE ("My Duty & OT")
   // =========================================================================
   if (currentUser.role === 'doctor') {
-    const myDocId = currentUser.linkedDoctorId || doctors.find((d) => d.name === currentUser.name)?.id || 'doc-2';
+    const myDocId = resolveDoctorIdForUser(currentUser, doctors) || '__unassigned__';
     const myDoc = doctorMap.get(myDocId);
     const myPatients = appointments
       .filter((a) => a.doctorId === myDocId)
