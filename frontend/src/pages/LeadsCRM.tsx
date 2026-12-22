@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { LeadSource, LeadStage } from '../types';
-import { exportToCsv, formatDateReadable } from '../utils';
+import { exportToCsv, formatDateReadable, formatSourceLabel } from '../utils';
 import { Modal, SectionHeader } from '../shared/UI';
 
 export const CRMView: React.FC = () => {
@@ -72,21 +72,17 @@ export const CRMView: React.FC = () => {
 
   const handleExportCsv = () => {
     exportToCsv(
-      'HealthCareClinic_Leads_CRM_GoogleSheet.csv',
-      ['Row', 'ID', 'Name', 'Phone', 'Email', 'Source', 'Interest', 'Stage', 'AssignedTo', 'PreferredSlot', 'Notes', 'CreatedAt'],
+      'HealthCareClinic_Leads.csv',
+      ['Lead ID', 'Date', 'Name', 'Mobile', 'Source', 'Interest', 'Stage', 'Notes'],
       filtered.map((l) => [
-        l.sheetRowNumber,
         l.id,
+        l.createdAt,
         l.name,
         l.phone,
-        l.email,
-        l.source,
+        formatSourceLabel(l.source),
         l.interest,
         l.stage,
-        l.assignedTo,
-        l.preferredSlot || '',
         l.notes,
-        l.createdAt,
       ])
     );
   };

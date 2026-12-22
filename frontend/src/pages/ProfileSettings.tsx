@@ -29,6 +29,7 @@ export const ProfileSettingsView: React.FC = () => {
   const [googleReviewUrl, setGoogleReviewUrl] = useState(settings.googleReviewUrl);
   const [googleCalendarId, setGoogleCalendarId] = useState(settings.googleCalendarId);
   const [n8nWebhookUrl, setN8nWebhookUrl] = useState(settings.n8nWebhookUrl);
+  const [upiId, setUpiId] = useState(settings.upiId || '');
 
   const canEditClinic = currentUser?.role === 'admin' || currentUser?.role === 'staff';
 
@@ -60,6 +61,7 @@ export const ProfileSettingsView: React.FC = () => {
       googleReviewUrl,
       googleCalendarId,
       n8nWebhookUrl,
+      upiId: upiId.trim(),
     });
   };
 
@@ -205,6 +207,15 @@ export const ProfileSettingsView: React.FC = () => {
               <div>
                 <label className="label">Google Review URL</label>
                 <input className="input font-mono text-xs" value={googleReviewUrl} onChange={(e) => setGoogleReviewUrl(e.target.value)} />
+              </div>
+              <div>
+                <label className="label">Clinic UPI ID (for Online Payment)</label>
+                <input
+                  className="input font-mono text-xs"
+                  placeholder="Enter your clinic UPI ID (e.g. yourname@okicici)"
+                  value={upiId}
+                  onChange={(e) => setUpiId(e.target.value)}
+                />
               </div>
               <div>
                 <label className="label">n8n Production Webhook URL</label>

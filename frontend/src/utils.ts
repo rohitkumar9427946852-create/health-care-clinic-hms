@@ -110,6 +110,14 @@ export function downloadIcsFile(apt: Appointment, clinicAddress: string): void {
   URL.revokeObjectURL(url);
 }
 
+export function formatSourceLabel(source?: string): string {
+  if (!source) return 'Direct';
+  if (source === 'WhatsApp Bot') return 'WhatsApp';
+  if (source === 'Website Form') return 'Website';
+  if (source === 'Instagram DM') return 'Instagram';
+  return source;
+}
+
 export function downloadAppointmentReceipt(
   apt: Appointment,
   serialNo: number,
@@ -143,7 +151,8 @@ export function downloadAppointmentReceipt(
     `Date              : ${formatDateReadable(apt.date)}`,
     `Time Slot         : ${apt.timeSlot}`,
     `Consultation Fee  : ${feeText}`,
-    `Booked Via        : ${apt.source}`,
+    `Payment           : ${apt.paymentMode || 'Pay at Clinic'} (${apt.paymentStatus || 'Pay at Clinic'})${apt.paymentRef ? ` | Ref: ${apt.paymentRef}` : ''}`,
+    `Booked Via        : ${formatSourceLabel(apt.source)}`,
     `------------------------------------------`,
     `Timings: ${clinicHours}`,
     `Phone  : ${clinicPhone}`,

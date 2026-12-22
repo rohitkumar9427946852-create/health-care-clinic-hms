@@ -79,6 +79,10 @@ export function createModels(mongoose) {
       reminder2hSent: { type: Boolean, default: false },
       followUpSent: { type: Boolean, default: false },
       reviewRequested: { type: Boolean, default: false },
+      paymentMode: { type: String, default: 'Pay at Clinic' },
+      paymentStatus: { type: String, default: 'Pay at Clinic' },
+      paymentRef: String,
+      consultationFee: Number,
       notes: String,
     },
     { timestamps: true }
@@ -161,6 +165,7 @@ export function createModels(mongoose) {
       googleSheetUrl: String,
       googleReviewUrl: String,
       n8nWebhookUrl: String,
+      upiId: String,
       timezone: { type: String, default: 'Asia/Kolkata' },
     },
     { timestamps: true }

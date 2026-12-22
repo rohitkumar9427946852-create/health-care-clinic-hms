@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { Appointment, AppointmentStatus, LeadSource } from '../types';
-import { buildGoogleCalendarUrl, downloadAppointmentReceipt, exportToCsv, formatDateReadable, todayIso } from '../utils';
+import { buildGoogleCalendarUrl, downloadAppointmentReceipt, exportToCsv, formatDateReadable, formatSourceLabel, todayIso } from '../utils';
 import { Modal, SectionHeader, StatusBadge } from '../shared/UI';
 import { AppointmentReceiptModal } from '../shared/AppointmentReceipt';
 
@@ -62,6 +62,8 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
   const [patientEmail, setPatientEmail] = useState(currentUser?.role === 'patient' ? currentUser.email : '');
   const [source, setSource] = useState<LeadSource>('WhatsApp Bot');
   const [reason, setReason] = useState('');
+  const [paymentMode, setPaymentMode] = useState<'Pay at Clinic' | 'Online (UPI)'>('Pay at Clinic');
+  const [paymentRef, setPaymentRef] = useState('');
 
   React.useEffect(() => {
     if (preselectDoctorId) {
@@ -112,32 +114,45 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
       reason: reason.trim() || 'General consultation',
       status: 'Confirmed',
       source,
+      paymentMode,
+      paymentStatus:
+        paymentMode === 'Online (UPI)'
+          ? paymentRef.trim()
+            ? 'Pending Verification'
+            : 'Pending Verification'
+          : 'Pay at Clinic',
+      paymentRef: paymentMode === 'Online (UPI)' ? paymentRef.trim() || undefined : undefined,
+      consultationFee: selectedDoc.fee,
     });
     setBookingModalOpen(false);
     setReason('');
+    setPaymentMode('Pay at Clinic');
+    setPaymentRef('');
     setReceiptAppointment(created);
   };
 
   const handleExportSheetsCsv = () => {
     exportToCsv(
-      'HealthCareClinic_Appointments_GoogleSheets.csv',
-      ['Token', 'ID', 'Date', 'Slot', 'Patient', 'Phone', 'Email', 'Doctor', 'Specialty', 'Source', 'Status', 'CalendarSynced', 'Reminder24h', 'Reminder2h'],
-      visibleAppointments.map((a) => [
-        `#${String(getSerialFor(a)).padStart(2, '0')}`,
-        a.id,
-        a.date,
-        a.timeSlot,
-        a.patientName,
-        a.patientPhone,
-        a.patientEmail,
-        a.doctorName,
-        a.specialty,
-        a.source,
-        a.status,
-        a.calendarSynced,
-        a.reminder24hSent,
-        a.reminder2hSent,
-      ])
+      'HealthCareClinic_Appointments.csv',
+      ['Token No.', 'Booking ID', 'Date', 'Time Slot', 'Patient Name', 'Mobile', 'Doctor', 'Source', 'Status', 'Payment Mode', 'Payment Status', 'UTR / Ref', 'Fee'],
+      visibleAppointments.map((a) => {
+        const doc = doctors.find((d) => d.id === a.doctorId);
+        return [
+          `#${String(getSerialFor(a)).padStart(2, '0')}`,
+          a.id,
+          a.date,
+          a.timeSlot,
+          a.patientName,
+          a.patientPhone,
+          a.doctorName,
+          formatSourceLabel(a.source),
+          a.status,
+          a.paymentMode || 'Pay at Clinic',
+          a.paymentStatus || 'Pay at Clinic',
+          a.paymentRef || '',
+          a.consultationFee ?? doc?.fee ?? '',
+        ];
+      })
     );
   };
 
@@ -526,6 +541,68 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
           <div>
             <label className="label">Reason for Visit / Symptoms</label>
             <textarea className="input min-h-[75px]" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Brief note for the doctor..." />
+          </div>
+
+          {/* Payment Option */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-800/40">
+            <div className="mb-2.5 flex items-center justify-between">
+              <label className="label mb-0">Payment Option</label>
+              <span className="text-xs font-extrabold text-brand-700 dark:text-brand-300">
+                Fee: {settings.currency}
+                {selectedDoc?.fee ?? 500}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPaymentMode('Pay at Clinic')}
+                className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                  paymentMode === 'Pay at Clinic'
+                    ? 'border-brand-600 bg-brand-600 text-white'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                }`}
+              >
+                Pay at Clinic
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentMode('Online (UPI)')}
+                className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                  paymentMode === 'Online (UPI)'
+                    ? 'border-emerald-600 bg-emerald-600 text-white'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                }`}
+              >
+                Online Pay (UPI)
+              </button>
+            </div>
+
+            {paymentMode === 'Online (UPI)' && (
+              <div className="mt-3 space-y-2.5">
+                {settings.upiId ? (
+                  <a
+                    href={`upi://pay?pa=${encodeURIComponent(settings.upiId)}&pn=${encodeURIComponent(settings.clinicName)}&am=${selectedDoc?.fee ?? 500}&cu=INR&tn=${encodeURIComponent('Appointment Fee')}`}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                  >
+                    Pay {settings.currency}
+                    {selectedDoc?.fee ?? 500} via UPI App (GPay / PhonePe / Paytm)
+                  </a>
+                ) : (
+                  <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                    Clinic UPI ID abhi add nahi hui hai — Admin <strong>Profile & Settings → Clinic UPI ID</strong> mein daal sakte hain.
+                  </p>
+                )}
+                <div>
+                  <label className="label">UTR / Transaction ID (Optional)</label>
+                  <input
+                    className="input"
+                    placeholder="Enter UPI reference number after payment"
+                    value={paymentRef}
+                    onChange={(e) => setPaymentRef(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 pt-2">

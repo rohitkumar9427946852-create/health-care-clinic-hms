@@ -9,7 +9,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { Appointment, ClinicSettings, Doctor } from '../types';
-import { buildGoogleCalendarUrl, downloadIcsFile, formatDateReadable } from '../utils';
+import { buildGoogleCalendarUrl, downloadIcsFile, formatDateReadable, formatSourceLabel } from '../utils';
 import { Modal, StatusBadge } from './UI';
 
 interface AppointmentReceiptProps {
@@ -56,7 +56,8 @@ export const AppointmentReceiptModal: React.FC<AppointmentReceiptProps> = ({
     `Date             : ${formatDateReadable(appointment.date)}`,
     `Time Slot        : ${appointment.timeSlot}`,
     `Consultation Fee : ${feeText}`,
-    `Booked Via       : ${appointment.source}`,
+    `Payment          : ${appointment.paymentMode || 'Pay at Clinic'} (${appointment.paymentStatus || 'Pay at Clinic'})${appointment.paymentRef ? ` | Ref: ${appointment.paymentRef}` : ''}`,
+    `Booked Via       : ${formatSourceLabel(appointment.source)}`,
     `------------------------------------------`,
     `Timings: ${settings.workingHours}`,
     `Phone  : ${settings.phone}`,
@@ -87,7 +88,7 @@ export const AppointmentReceiptModal: React.FC<AppointmentReceiptProps> = ({
       `📅 *Date:* ${formatDateReadable(appointment.date)}\n` +
       `⏰ *Slot:* ${appointment.timeSlot}\n` +
       `📍 *Room:* ${roomText}\n` +
-      `💰 *Fee:* ${feeText}\n\n` +
+      `💰 *Fee:* ${feeText} (${appointment.paymentMode || 'Pay at Clinic'}${appointment.paymentRef ? ` • Ref: ${appointment.paymentRef}` : ''})\n\n` +
       `Note: कृपया पुराने इलाज का पर्चा व जाँच रिपोर्ट साथ लाएँ।\n` +
       `📞 ${settings.phone}`
   );
@@ -181,7 +182,8 @@ export const AppointmentReceiptModal: React.FC<AppointmentReceiptProps> = ({
           <div className="mt-4 space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
             <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Saved securely • Booked via {appointment.source}
+              Payment: {appointment.paymentMode || 'Pay at Clinic'}
+              {appointment.paymentRef ? ` • Ref: ${appointment.paymentRef}` : ''} • Source: {formatSourceLabel(appointment.source)}
             </p>
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               <strong>Note:</strong> कृपया बीमारी से जुड़े जाँच व पुराने इलाज का पर्चा / दवा यदि हो तो साथ में अवश्य लाएँ।

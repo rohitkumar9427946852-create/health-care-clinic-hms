@@ -89,6 +89,10 @@ export interface Appointment {
   reminder2hSent: boolean;
   followUpSent: boolean;
   reviewRequested: boolean;
+  paymentMode?: 'Pay at Clinic' | 'Online (UPI)';
+  paymentStatus?: 'Pay at Clinic' | 'Pending Verification' | 'Paid';
+  paymentRef?: string;
+  consultationFee?: number;
   notes?: string;
   createdAt: string;
 }
@@ -188,5 +192,6 @@ export interface ClinicSettings {
   googleSheetUrl: string;
   googleReviewUrl: string;
   n8nWebhookUrl: string;
+  upiId?: string;
   timezone: string;
 }

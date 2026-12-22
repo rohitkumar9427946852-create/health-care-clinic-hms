@@ -30,6 +30,7 @@ export const INITIAL_CLINIC_SETTINGS: ClinicSettings = {
   googleSheetUrl: 'https://docs.google.com/spreadsheets/d/1HealthCareClinicCRM/edit',
   googleReviewUrl: 'https://g.page/r/health-care-clinic/review',
   n8nWebhookUrl: 'https://n8n.healthcareclinic.in/webhook/whatsapp-booking',
+  upiId: '',
   timezone: 'Asia/Kolkata',
 };
 
