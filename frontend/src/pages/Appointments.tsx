@@ -142,8 +142,15 @@ export const AppointmentsView: React.FC<AppointmentsViewProps> = ({
     : undefined;
 
   const visibleAppointments = useMemo(() => {
+    const userPhone10 = (currentUser?.phone || '').replace(/\D/g, '').slice(-10);
     return appointments.filter((a) => {
-      if (isPatient && a.patientEmail.toLowerCase() !== currentUser.email.toLowerCase()) return false;
+      if (isPatient) {
+        const emailMatch = a.patientEmail?.toLowerCase() === currentUser.email.toLowerCase();
+        const phoneMatch =
+          Boolean(userPhone10) &&
+          (a.patientPhone || '').replace(/\D/g, '').endsWith(userPhone10);
+        if (a.patientId !== currentUser.id && !emailMatch && !phoneMatch) return false;
+      }
       if (isDoctor && doctorLinkedId && a.doctorId !== doctorLinkedId) return false;
       if (statusFilter !== 'All' && a.status !== statusFilter) return false;
       if (sourceFilter !== 'All' && a.source !== sourceFilter) return false;

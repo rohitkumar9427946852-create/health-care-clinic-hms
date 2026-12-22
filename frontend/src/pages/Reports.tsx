@@ -39,8 +39,16 @@ export const ReportsView: React.FC = () => {
   const canUpload = currentUser?.role === 'admin' || currentUser?.role === 'doctor' || currentUser?.role === 'staff';
 
   const visibleReports = useMemo(() => {
+    const userPhone10 = (currentUser?.phone || '').replace(/\D/g, '').slice(-10);
     return reports.filter((r) => {
-      if (isPatient && r.patientEmail.toLowerCase() !== currentUser.email.toLowerCase()) return false;
+      if (isPatient) {
+        const emailMatch =
+          r.patientEmail?.toLowerCase() === currentUser.email.toLowerCase();
+        const phoneMatch =
+          Boolean(userPhone10) &&
+          (r.patientPhone || '').replace(/\D/g, '').endsWith(userPhone10);
+        if (!emailMatch && !phoneMatch) return false;
+      }
       if (categoryFilter !== 'All' && r.category !== categoryFilter) return false;
       const q = search.trim().toLowerCase();
       if (
