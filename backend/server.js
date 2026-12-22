@@ -273,12 +273,18 @@ const server = http.createServer(async (req, res) => {
 
     // Health
     if (req.method === 'GET' && pathname === '/api/health') {
+      const smsProvider = (process.env.FAST2SMS_API_KEY || '').trim()
+        ? 'fast2sms'
+        : (process.env.TWILIO_ACCOUNT_SID || '').trim()
+          ? 'twilio'
+          : 'none';
       return sendJson(res, 200, {
         status: 'ok',
         clinic: 'Health Care Clinic',
         database: mongoReady ? 'MongoDB Atlas' : 'database/db.json',
         mongoConfigured: Boolean(MONGODB_URI),
         mongoError: mongoReady ? null : mongoError,
+        smsProvider,
         liveClients: sseClients.size,
         timestamp: new Date().toISOString(),
       });
@@ -416,30 +422,60 @@ const server = http.createServer(async (req, res) => {
       const twilioFrom = (process.env.TWILIO_PHONE_NUMBER || '').trim();
 
       // 1) Try Fast2SMS (popular Indian SMS gateway)
+      if (fast2smsKey && !phone10) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'No 10-digit mobile number is linked to this account for SMS OTP.',
+        });
+      }
       if (fast2smsKey && phone10) {
         try {
+          const fast2smsRoute = (process.env.FAST2SMS_ROUTE || 'otp').trim();
+          const smsPayload =
+            fast2smsRoute === 'q'
+              ? {
+                  route: 'q',
+                  message: `Your Health Care Clinic password reset OTP is ${otp}. Valid for 5 minutes.`,
+                  language: 'english',
+                  numbers: phone10,
+                }
+              : {
+                  route: 'otp',
+                  variables_values: otp,
+                  numbers: phone10,
+                };
           const smsRes = await fetch('https://www.fast2sms.com/dev/bulkV2', {
             method: 'POST',
             headers: {
               authorization: fast2smsKey,
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({
-              route: 'otp',
-              variables_values: otp,
-              numbers: phone10,
-            }),
+            body: JSON.stringify(smsPayload),
           });
-          if (smsRes.ok) {
+          const smsData = await smsRes.json().catch(() => ({}));
+          if (smsRes.ok && smsData?.return === true) {
             return sendJson(res, 200, {
               ok: true,
               smsSent: true,
+              provider: 'fast2sms',
               expiresInSeconds: 300,
               maskedPhone: `+91 ••••• ••${phone10.slice(-3)}`,
             });
           }
+          const providerMsg = Array.isArray(smsData?.message)
+            ? smsData.message.join(', ')
+            : smsData?.message || `HTTP ${smsRes.status}`;
+          console.error('Fast2SMS rejected:', providerMsg);
+          return sendJson(res, 502, {
+            ok: false,
+            error: `SMS sending failed (${providerMsg}). Please check Fast2SMS key/balance in Render.`,
+          });
         } catch (smsErr) {
           console.error('Fast2SMS error:', smsErr?.message);
+          return sendJson(res, 502, {
+            ok: false,
+            error: 'Could not reach Fast2SMS gateway right now. Please try again in a moment.',
+          });
         }
       }
 
