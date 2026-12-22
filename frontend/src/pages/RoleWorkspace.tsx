@@ -408,16 +408,16 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
   );
 
   const PunchBar = () => (
-    <div className="card mb-6 flex flex-col gap-4 border-brand-200/70 bg-gradient-to-r from-brand-50/70 to-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-brand-800/50 dark:from-brand-950/30 dark:to-slate-900">
+    <div className="card mb-6 flex flex-col gap-4 border-2 border-brand-300/80 bg-gradient-to-r from-brand-50/70 to-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-brand-400/70 dark:from-brand-950/45 dark:to-slate-900">
       <div className="flex items-start gap-3">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white ring-1 ring-brand-300/60 dark:ring-brand-400/50">
           <Clock className="h-5 w-5" />
         </div>
         <div>
           <p className="text-sm font-bold text-slate-900 dark:text-white">
             Today&apos;s Duty Attendance • {formatDateReadable(today)}
           </p>
-          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{settings.workingHours}</p>
+          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{settings.workingHours}</p>
           <p className="mt-1 text-xs font-medium text-brand-700 dark:text-brand-300">
             {todayPunch ? (
               <>
@@ -430,11 +430,11 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
           </p>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
           onClick={() => punchAttendance('in')}
-          className="btn-primary px-4 py-2 text-xs sm:text-sm"
+          className="btn-primary border border-brand-500 px-4 py-2 text-xs sm:text-sm dark:border-brand-300/80"
         >
           <LogIn className="h-4 w-4" />
           {todayPunch?.checkIn ? 'Checked In' : 'Check In'}
@@ -442,7 +442,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
         <button
           type="button"
           onClick={() => punchAttendance('out')}
-          className="btn-secondary px-4 py-2 text-xs sm:text-sm"
+          className="btn-secondary border-2 border-slate-300 px-4 py-2 text-xs sm:text-sm dark:border-slate-400 dark:bg-slate-800 dark:text-white dark:hover:border-slate-200 dark:hover:bg-slate-700"
         >
           <LogOut className="h-4 w-4" />
           {todayPunch?.checkOut ? 'Update Check Out' : 'Check Out'}
