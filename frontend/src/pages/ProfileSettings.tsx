@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Building2, Eye, EyeOff, KeyRound, Moon, RotateCcw, Save, ShieldCheck, Sun, UserCheck } from 'lucide-react';
+import { Building2, Eye, EyeOff, KeyRound, Moon, Save, ShieldCheck, Sun } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { calcAgeFromDob, getInitials, getUserUniqueId, isValidPhone10, sanitizePhone10 } from '../utils';
 import { SectionHeader } from '../shared/UI';
 
 export const ProfileSettingsView: React.FC = () => {
-  const { currentUser, settings, darkMode, toggleDarkMode, updateProfile, updateSettings, resetPassword, resetDemoData } = useHMS();
+  const { currentUser, settings, darkMode, toggleDarkMode, updateProfile, updateSettings, resetPassword } = useHMS();
   const [newPwd, setNewPwd] = useState('');
   const [confirmPwd, setConfirmPwd] = useState('');
   const [pwdMsg, setPwdMsg] = useState('');
@@ -108,8 +108,8 @@ export const ProfileSettingsView: React.FC = () => {
     <div>
       <SectionHeader
         badge="PROFILE & SETTINGS"
-        title="Saved Details for Future Visits & Clinic Integrations"
-        description="Everything saved here persists across logins and auto-fills appointments, reminders, reports, and automation links."
+        title="Permanent Profile & Clinic Integrations"
+        description="All profile changes, clinic address, Google Maps location, social links, and UPI settings save permanently across all devices."
         actions={
           <button type="button" onClick={toggleDarkMode} className="btn-secondary">
             {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-600" />}
@@ -247,7 +247,7 @@ export const ProfileSettingsView: React.FC = () => {
 
           <button type="submit" className="btn-primary">
             <Save className="h-4 w-4" />
-            Save Profile for Future Visits
+            Save Profile Permanently
           </button>
         </form>
 
@@ -434,20 +434,6 @@ export const ProfileSettingsView: React.FC = () => {
               </button>
             </form>
             {pwdMsg && <p className="text-xs font-semibold text-brand-700 dark:text-brand-400">{pwdMsg}</p>}
-          </div>
-
-          <div className="card flex flex-wrap items-center justify-between gap-3 p-5">
-            <div className="flex items-center gap-3">
-              <UserCheck className="h-5 w-5 text-slate-400" />
-              <div>
-                <p className="text-sm font-bold text-slate-900 dark:text-white">Reset Demo Workspace</p>
-                <p className="text-xs text-slate-500">Restore original sample doctors, appointments, leads & reports.</p>
-              </div>
-            </div>
-            <button type="button" onClick={resetDemoData} className="btn-secondary text-xs">
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset Data
-            </button>
           </div>
         </div>
       </div>

@@ -38,21 +38,23 @@ import {
   getClinicMapUrl,
   getDoctorUniqueId,
   getUserUniqueId,
-  maskPhone,
-  maskText,
   isRecordForDoctor,
   isRecordForPatient,
+  maskPhone,
+  maskText,
   resolveDoctorIdForUser,
   sanitizePhone10,
   todayIso,
 } from '../utils';
+import { COMMON_SYMPTOMS_AND_DISEASES } from '../data/labCatalog';
+import { AppointmentReceiptModal } from '../shared/AppointmentReceipt';
 
 interface RoleWorkspaceProps {
   onNavigate: (section: NavSection) => void;
   onQuickBook: (doctorId?: string) => void;
 }
 
-type AdminTab = 'overview' | 'attendance' | 'payroll' | 'ot';
+type AdminTab = 'intake' | 'overview' | 'attendance' | 'payroll' | 'ot';
 type DoctorTab = 'patients' | 'attendance' | 'salary' | 'ot';
 
 const OT_STATUSES: OTStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Postponed'];
@@ -161,13 +163,35 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
     addOTItem,
     updateOTStatus,
     updateSalary,
+    addAppointment,
+    registerPatientByAdmin,
     updateAppointmentStatus,
     forwardAppointment,
     updateDoctorStatus,
     markAppointmentPaid,
   } = useHMS();
 
-  const [adminTab, setAdminTab] = useState<AdminTab>('overview');
+  const [adminTab, setAdminTab] = useState<AdminTab>('intake');
+  const [intakeReceipt, setIntakeReceipt] = useState<Appointment | null>(null);
+  const [intakeError, setIntakeError] = useState('');
+  const [intakeForm, setIntakeForm] = useState({
+    intakeType: 'Emergency' as 'Emergency' | 'Referred' | 'Outside Walk-In',
+    referredBy: '',
+    patientName: '',
+    patientPhone: '',
+    patientEmail: '',
+    patientAge: '',
+    patientGender: 'Male' as 'Male' | 'Female' | 'Other',
+    patientBloodGroup: '',
+    patientAddress: '',
+    emergencyContact: '',
+    patientAllergies: '',
+    problem: '',
+    doctorId: doctors[0]?.id || 'doc-1',
+    timeSlot: doctors[0]?.timeSlots[0] || '10:00 AM',
+    paymentMode: 'Cash (Pay at Clinic)' as 'Cash (Pay at Clinic)' | 'Online Payment (UPI)',
+    paymentRef: '',
+  });
   const [doctorTab, setDoctorTab] = useState<DoctorTab>('patients');
   const [attFilter, setAttFilter] = useState<'all' | 'doctor' | 'staff'>('all');
   const [otFilterDoc, setOtFilterDoc] = useState<string>('all');
@@ -801,9 +825,9 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
     return (
       <div className="space-y-6">
         <SectionHeader
-          badge="Front Desk & Staff Hub"
-          title="Attendance, Timing & Patient Queue"
-          description="Track your daily check-in/out timings, monthly attendance summary, assigned patients, today's payments, and procedure guidance."
+          badge="Hospital OPD Staff Desk"
+          title="Attendance, Timing & Regular OPD Queue"
+          description="Regular hospital treatments are managed from Staff Login. External, Emergency & Referred cases entered by Admin automatically appear here with full details."
           actions={
             <>
               <button type="button" onClick={handleExportStaffAttendance} className="btn-secondary text-xs">
@@ -1475,16 +1499,113 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
     return sum + Math.max(0, s.baseSalary + share + s.bonus - s.deductions);
   }, 0);
 
+  const handleAdminIntakeSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setIntakeError('');
+    if (!intakeForm.patientName.trim()) {
+      setIntakeError('Please enter patient full name.');
+      return;
+    }
+    if (intakeForm.patientPhone.length !== 10) {
+      setIntakeError('Patient mobile number must be exactly 10 digits.');
+      return;
+    }
+    if (intakeForm.emergencyContact && intakeForm.emergencyContact.length !== 10) {
+      setIntakeError('Emergency / attendant phone must be exactly 10 digits.');
+      return;
+    }
+    const doc = doctorMap.get(intakeForm.doctorId) || doctors[0];
+    if (!doc) return;
+
+    // 1) Permanently create/find Patient Account so they can reset password anytime via Forgot Password (Auto-OTP)
+    const patientAccount = registerPatientByAdmin({
+      name: intakeForm.patientName.trim(),
+      phone: intakeForm.patientPhone,
+      email: intakeForm.patientEmail.trim() || undefined,
+      gender: intakeForm.patientGender,
+      bloodGroup: intakeForm.patientBloodGroup || undefined,
+      address: intakeForm.patientAddress.trim() || undefined,
+      emergencyContact:
+        intakeForm.emergencyContact.length === 10
+          ? `+91 ${intakeForm.emergencyContact.slice(0, 5)} ${intakeForm.emergencyContact.slice(5)}`
+          : undefined,
+      medicalNotes: intakeForm.patientAllergies.trim() || undefined,
+    });
+
+    const pId = getUserUniqueId(patientAccount);
+    const reasonText = [
+      `[${intakeForm.intakeType}${intakeForm.referredBy.trim() ? ` — Ref: ${intakeForm.referredBy.trim()}` : ''}]`,
+      intakeForm.problem.trim() || 'Immediate assessment',
+    ].join(' ');
+
+    // 2) Create assigned appointment visible immediately to Staff, Doctors, Admin & Live Token TV
+    const created = addAppointment({
+      patientId: pId,
+      patientName: intakeForm.patientName.trim(),
+      patientPhone: `+91 ${intakeForm.patientPhone.slice(0, 5)} ${intakeForm.patientPhone.slice(5)}`,
+      patientEmail: patientAccount.email,
+      patientAge: intakeForm.patientAge ? Math.min(120, Math.max(0, Number(intakeForm.patientAge))) : undefined,
+      patientGender: intakeForm.patientGender,
+      patientBloodGroup: intakeForm.patientBloodGroup || undefined,
+      patientAddress: intakeForm.patientAddress.trim() || undefined,
+      patientAllergies: intakeForm.patientAllergies.trim() || undefined,
+      emergencyContact:
+        intakeForm.emergencyContact.length === 10
+          ? `+91 ${intakeForm.emergencyContact.slice(0, 5)} ${intakeForm.emergencyContact.slice(5)}`
+          : undefined,
+      visitType: intakeForm.intakeType === 'Emergency' ? 'Emergency' : 'New Visit',
+      doctorId: doc.id,
+      doctorName: doc.name,
+      specialty: doc.specialty,
+      date: todayIso(),
+      timeSlot: intakeForm.timeSlot || doc.timeSlots[0] || '10:00 AM',
+      reason: reasonText,
+      status: intakeForm.intakeType === 'Emergency' ? 'Checked-In' : 'Confirmed',
+      source: 'Walk-In',
+      paymentMode: intakeForm.paymentMode,
+      paymentStatus:
+        intakeForm.paymentMode === 'Online Payment (UPI)' ? 'Pending Verification' : 'Pay at Clinic',
+      paymentRef: intakeForm.paymentRef.trim() || undefined,
+      consultationFee: doc.fee,
+      notes: `Admin Intake (${intakeForm.intakeType}) • Patient ID: ${pId}${
+        intakeForm.referredBy.trim() ? ` • Referred by: ${intakeForm.referredBy.trim()}` : ''
+      }`,
+    });
+
+    if (created) {
+      setIntakeReceipt(created);
+      setIntakeForm((f) => ({
+        ...f,
+        referredBy: '',
+        patientName: '',
+        patientPhone: '',
+        patientEmail: '',
+        patientAge: '',
+        patientBloodGroup: '',
+        patientAddress: '',
+        emergencyContact: '',
+        patientAllergies: '',
+        problem: '',
+        paymentRef: '',
+      }));
+    }
+  };
+
   return (
     <div className="space-y-6">
       <SectionHeader
         badge={`Admin ID: ${getUserUniqueId(currentUser)}`}
-        title="Staff, Attendance, Salary & OT"
-        description="Complete clinic control: verify online/cash payments, track doctor & staff attendance, manage monthly payroll, and schedule OT/therapy rooms."
+        title="Staff, Attendance, Salary, OT & Intake"
+        description="Log external, emergency & referred patient formalities here (auto-creates permanent Patient ID + visible to all staff & doctors), plus manage payroll, attendance & OT."
         actions={
-          <button type="button" onClick={() => openOtModal()} className="btn-primary text-xs">
-            <Plus className="h-4 w-4" /> Schedule OT / Procedure
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setAdminTab('intake')} className="btn-secondary text-xs">
+              + Emergency / Referral Intake
+            </button>
+            <button type="button" onClick={() => openOtModal()} className="btn-primary text-xs">
+              <Plus className="h-4 w-4" /> Schedule OT / Procedure
+            </button>
+          </div>
         }
       />
 
@@ -1529,6 +1650,7 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
         {(
           [
+            { id: 'intake', label: 'Emergency / Referral Intake' },
             { id: 'overview', label: 'Payments & Overview' },
             { id: 'attendance', label: 'Attendance Log' },
             { id: 'payroll', label: 'Salary & Payroll' },
@@ -1541,7 +1663,9 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
             onClick={() => setAdminTab(t.id)}
             className={`rounded-lg px-4 py-2 text-xs font-semibold transition sm:text-sm ${
               adminTab === t.id
-                ? 'bg-brand-600 text-white'
+                ? t.id === 'intake'
+                  ? 'bg-rose-600 text-white'
+                  : 'bg-brand-600 text-white'
                 : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'
             }`}
           >
@@ -1549,6 +1673,263 @@ export const RoleWorkspace: React.FC<RoleWorkspaceProps> = ({ onNavigate, onQuic
           </button>
         ))}
       </div>
+
+      {adminTab === 'intake' && (
+        <div className="card p-5 sm:p-6">
+          <div className="mb-4 border-b border-slate-200 pb-4 dark:border-slate-800">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              External, Emergency &amp; Referred Patient Intake Formality
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Regular hospital OPD bookings are handled from Staff Login. Use this Admin form for Emergency, Referred, or Outside cases — it permanently registers the patient&apos;s mobile &amp; Unique Patient ID (so they can set/reset password anytime via Forgot Password OTP) and shows full details to Staff &amp; the assigned Doctor.
+            </p>
+          </div>
+          <form onSubmit={handleAdminIntakeSubmit} className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="label">Case Type *</label>
+                <div className="grid grid-cols-3 gap-1">
+                  {(['Emergency', 'Referred', 'Outside Walk-In'] as const).map((ct) => (
+                    <button
+                      key={ct}
+                      type="button"
+                      onClick={() => setIntakeForm((f) => ({ ...f, intakeType: ct }))}
+                      className={`rounded-lg px-2 py-2 text-[11px] font-bold transition ${
+                        intakeForm.intakeType === ct
+                          ? ct === 'Emergency'
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-brand-600 text-white'
+                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {ct === 'Outside Walk-In' ? 'Outside' : ct}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="label">Referred By / Source Hospital (Optional)</label>
+                <input
+                  className="input"
+                  value={intakeForm.referredBy}
+                  onChange={(e) => setIntakeForm((f) => ({ ...f, referredBy: e.target.value }))}
+                  placeholder="e.g., Referring clinic/doctor name or brought by family"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="label">Patient Full Name *</label>
+                <input
+                  required
+                  className="input"
+                  value={intakeForm.patientName}
+                  onChange={(e) => setIntakeForm((f) => ({ ...f, patientName: e.target.value }))}
+                  placeholder="Full name"
+                />
+              </div>
+              <div>
+                <label className="label">Mobile ({intakeForm.patientPhone.length}/10) *</label>
+                <input
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  minLength={10}
+                  maxLength={10}
+                  pattern="[0-9]{10}"
+                  className="input tracking-wider"
+                  value={intakeForm.patientPhone}
+                  onChange={(e) => setIntakeForm((f) => ({ ...f, patientPhone: sanitizePhone10(e.target.value) }))}
+                  placeholder="10-digit mobile"
+                />
+              </div>
+              <div>
+                <label className="label">Age (Years)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={120}
+                  className="input"
+                  value={intakeForm.patientAge}
+                  onChange={(e) => setIntakeForm((f) => ({ ...f, patientAge: e.target.value }))}
+                  placeholder="e.g., 45"
+                />
+              </div>
+              <div>
+                <label className="label">Gender &amp; Blood Group</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select
+                    className="input px-2 text-xs"
+                    value={intakeForm.patientGender}
+                    onChange={(e) =>
+                      setIntakeForm((f) => ({ ...f, patientGender: e.target.value as 'Male' | 'Female' | 'Other' }))
+                    }
+                  >
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                  <select
+                    className="input px-2 text-xs"
+                    value={intakeForm.patientBloodGroup}
+                    onChange={(e) => setIntakeForm((f) => ({ ...f, patientBloodGroup: e.target.value }))}
+                  >
+                    <option value="">Blood</option>
+                    {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => (
+                      <option key={bg} value={bg}>{bg}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <label className="label">Email (Optional — auto-created if blank)</label>
+                <input
+                  type="email"
+                  className="input"
+                  value={intakeForm.patientEmail}
+                  onChange={(e) => setIntakeForm((f) => ({ ...f, patientEmail: e.target.value }))}
+                  placeholder="Optional email"
+                />
+              </div>
+              <div>
+                <label className="label">Village / City / Area</label>
+                <input
+                  className="input"
+                  value={intakeForm.patientAddress}
+                  onChange={(e) => setIntakeForm((f) => ({ ...f, patientAddress: e.target.value }))}
+                  placeholder="City / area"
+                />
+              </div>
+              <div>
+                <label className="label">Attendant / Emergency ({intakeForm.emergencyContact.length}/10)</label>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  minLength={10}
+                  maxLength={10}
+                  pattern="[0-9]{10}"
+                  className="input tracking-wider"
+                  value={intakeForm.emergencyContact}
+                  onChange={(e) => setIntakeForm((f) => ({ ...f, emergencyContact: sanitizePhone10(e.target.value) }))}
+                  placeholder="10-digit optional"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="label">Problem / Symptom Chips</label>
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {COMMON_SYMPTOMS_AND_DISEASES.slice(0, 12).map((sym) => (
+                  <button
+                    key={sym}
+                    type="button"
+                    onClick={() =>
+                      setIntakeForm((f) => ({
+                        ...f,
+                        problem: f.problem ? (f.problem.includes(sym) ? f.problem : `${f.problem}, ${sym}`) : sym,
+                      }))
+                    }
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                      intakeForm.problem.includes(sym)
+                        ? 'bg-brand-600 text-white'
+                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    {sym}
+                  </button>
+                ))}
+              </div>
+              <input
+                className="input"
+                value={intakeForm.problem}
+                onChange={(e) => setIntakeForm((f) => ({ ...f, problem: e.target.value }))}
+                placeholder="Describe patient complaint / emergency condition..."
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="label">Assign Doctor *</label>
+                <select
+                  className="input"
+                  value={intakeForm.doctorId}
+                  onChange={(e) => {
+                    const nextDoc = doctorMap.get(e.target.value);
+                    setIntakeForm((f) => ({
+                      ...f,
+                      doctorId: e.target.value,
+                      timeSlot: nextDoc?.timeSlots[0] || f.timeSlot,
+                    }));
+                  }}
+                >
+                  {doctors.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} [{d.status}]
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="label">Allergies / Conditions</label>
+                <input
+                  className="input"
+                  value={intakeForm.patientAllergies}
+                  onChange={(e) => setIntakeForm((f) => ({ ...f, patientAllergies: e.target.value }))}
+                  placeholder="BP, Sugar, Drug allergy..."
+                />
+              </div>
+              <div>
+                <label className="label">Payment Mode</label>
+                <select
+                  className="input"
+                  value={intakeForm.paymentMode}
+                  onChange={(e) =>
+                    setIntakeForm((f) => ({
+                      ...f,
+                      paymentMode: e.target.value as 'Cash (Pay at Clinic)' | 'Online Payment (UPI)',
+                    }))
+                  }
+                >
+                  <option value="Cash (Pay at Clinic)">Cash Payment</option>
+                  <option value="Online Payment (UPI)">Online Payment (UPI)</option>
+                </select>
+              </div>
+              <div>
+                <label className="label">Slot</label>
+                <input
+                  className="input"
+                  value={intakeForm.timeSlot}
+                  onChange={(e) => setIntakeForm((f) => ({ ...f, timeSlot: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            {intakeError && (
+              <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+                {intakeError}
+              </p>
+            )}
+
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <button type="submit" className="btn-primary px-6 py-2.5 text-sm">
+                <Plus className="h-4 w-4" /> Register, Assign &amp; Generate Receipt
+              </button>
+            </div>
+          </form>
+
+          <AppointmentReceiptModal
+            appointment={intakeReceipt}
+            doctor={doctors.find((d) => d.id === intakeReceipt?.doctorId)}
+            serialNo={intakeReceipt?.serialNo || 1}
+            settings={settings}
+            onClose={() => setIntakeReceipt(null)}
+          />
+        </div>
+      )}
 
       {adminTab === 'overview' && (
         <div className="card overflow-hidden">

@@ -31,7 +31,7 @@ export const LoginPage: React.FC = () => {
   const [showRegPwd, setShowRegPwd] = useState(false);
   const [showNewPwd, setShowNewPwd] = useState(false);
   const [showConfirmPwd, setShowConfirmPwd] = useState(false);
-  const [remember, setRemember] = useState(true);
+  const [remember] = useState(true);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -605,16 +605,6 @@ export const LoginPage: React.FC = () => {
                     </button>
                   </div>
                 </div>
-
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                  <input
-                    type="checkbox"
-                    checked={remember}
-                    onChange={(e) => setRemember(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-                  />
-                  Keep me signed in for future visits
-                </label>
 
                 <button type="submit" className="btn-primary w-full py-3">
                   Sign In

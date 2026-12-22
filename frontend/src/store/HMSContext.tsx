@@ -191,6 +191,16 @@ interface HMSContextValue {
   addInvoice: (inv: Omit<Invoice, 'id'>) => Invoice;
   markInvoicePaid: (invId: string) => void;
   addExpense: (exp: Omit<ExpenseRecord, 'id'>) => void;
+  registerPatientByAdmin: (data: {
+    name: string;
+    phone: string;
+    email?: string;
+    gender?: 'Male' | 'Female' | 'Other';
+    bloodGroup?: string;
+    address?: string;
+    emergencyContact?: string;
+    medicalNotes?: string;
+  }) => UserProfile;
   resetDemoData: () => void;
 }
 
@@ -1227,6 +1237,56 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [notify]
   );
 
+  const registerPatientByAdmin = useCallback(
+    (data: {
+      name: string;
+      phone: string;
+      email?: string;
+      gender?: 'Male' | 'Female' | 'Other';
+      bloodGroup?: string;
+      address?: string;
+      emergencyContact?: string;
+      medicalNotes?: string;
+    }): UserProfile => {
+      const cleanPhone = normalizePhoneE164(data.phone) || data.phone;
+      const digits10 = data.phone.replace(/\D/g, '').slice(-10);
+      const uniqueCode = `HCC-PT-${Math.floor(1000 + Math.random() * 9000)}`;
+      const fallbackEmail = `${uniqueCode.toLowerCase()}@patient.healthcareclinic.in`;
+      const email = (data.email || '').trim().toLowerCase() || fallbackEmail;
+
+      const existing = state.users.find(
+        (u) =>
+          u.role === 'patient' &&
+          (u.email.toLowerCase() === email ||
+            (data.email && u.email.toLowerCase() === data.email.trim().toLowerCase()))
+      );
+      if (existing) return existing;
+
+      const tempPwd = `HC${digits10.slice(-4) || '1234'}${Math.floor(10 + Math.random() * 89)}`;
+      const newUser: UserProfile = {
+        id: generateId('usr'),
+        uniqueCode,
+        name: data.name.trim(),
+        email,
+        phone: cleanPhone,
+        password: tempPwd,
+        role: 'patient',
+        avatarColor: ROLE_COLORS.patient,
+        gender: data.gender,
+        bloodGroup: data.bloodGroup || undefined,
+        address: data.address || undefined,
+        emergencyContact: data.emergencyContact || undefined,
+        medicalNotes: data.medicalNotes || undefined,
+        createdAt: todayIso(),
+        lastLoginAt: new Date().toISOString(),
+      };
+      setState((prev) => ({ ...prev, users: [newUser, ...prev.users] }));
+      void hmsApi.registerUser(newUser);
+      return newUser;
+    },
+    [state.users]
+  );
+
   const resetDemoData = useCallback(() => {
     const fresh = defaultPersistedState();
     setState(fresh);
@@ -1294,6 +1354,7 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addInvoice,
         markInvoicePaid,
         addExpense,
+        registerPatientByAdmin,
         resetDemoData,
       }}
     >
