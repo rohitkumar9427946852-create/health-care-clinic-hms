@@ -115,7 +115,7 @@ export const LoginPage: React.FC = () => {
         setOtpInput('');
         setForgotStep('verify');
         setSuccessMsg(
-          `SMS gateway not configured yet — Test OTP: ${apiRes.otp} (add FAST2SMS_API_KEY in Render for real SMS).`
+          `Verification Code: ${apiRes.otp} (auto SMS/WhatsApp abhi chalu nahi hai — ya neeche Clinic WhatsApp se help lein).`
         );
         return;
       }
@@ -128,7 +128,9 @@ export const LoginPage: React.FC = () => {
     setGeneratedOtp(code);
     setOtpInput('');
     setForgotStep('verify');
-    setSuccessMsg(`SMS gateway not configured yet — Test OTP: ${code}`);
+    setSuccessMsg(
+      `Verification Code: ${code} (auto SMS/WhatsApp abhi chalu nahi hai — ya neeche Clinic WhatsApp se help lein).`
+    );
   };
 
   const handleResetPassword = async (e: React.FormEvent) => {
