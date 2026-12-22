@@ -83,28 +83,97 @@ export const ReportsView: React.FC = () => {
   };
 
   const handleDownloadSummary = (r: MedicalReport) => {
-    const text = [
-      `HEALTH CARE CLINIC — ONLINE MEDICAL REPORT`,
-      `==========================================`,
-      `Report ID: ${r.id}`,
-      `Title: ${r.title}`,
-      `Category: ${r.category}`,
-      `Date: ${formatDateReadable(r.date)}`,
-      `Patient: ${r.patientName} (${r.patientPhone})`,
-      `Doctor: ${r.doctorName}`,
-      `Overall Status: ${r.status}`,
-      ``,
-      `KEY METRICS`,
-      ...r.metrics.map((m) => `- ${m.label}: ${m.value} (Ref: ${m.reference}) [${m.flag}]`),
-      ``,
-      `CLINICAL SUMMARY`,
-      r.summary,
-    ].join('\n');
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const esc = (v: string) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const metricRows = r.metrics
+      .map(
+        (m) => `<tr>
+          <td><strong>${esc(m.label)}</strong></td>
+          <td><strong>${esc(m.value)}</strong></td>
+          <td>${esc(m.reference)}</td>
+          <td>${esc(m.flag)}</td>
+        </tr>`
+      )
+      .join('');
+
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medical Report — ${esc(r.id)}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f5f5f5; color: #000; padding: 24px 12px; }
+    .actions { max-width: 720px; margin: 0 auto 12px; display: flex; justify-content: flex-end; }
+    .btn { background: #000; color: #fff; border: 1px solid #000; padding: 8px 16px; font-size: 13px; font-weight: 600; border-radius: 6px; cursor: pointer; }
+    .sheet { max-width: 720px; margin: 0 auto; background: #fff; border: 2px solid #000; padding: 28px 30px; }
+    .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 16px; }
+    .header h1 { font-size: 23px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+    .header p { font-size: 11px; margin-top: 3px; color: #222; }
+    .title-bar { text-align: center; border: 1px solid #000; background: #efefef; padding: 6px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 12.5px; }
+    th, td { border: 1px solid #000; padding: 7px 10px; text-align: left; vertical-align: top; }
+    th { background: #f2f2f2; font-size: 11px; text-transform: uppercase; font-weight: 700; }
+    .summary { border: 1px solid #000; background: #fafafa; padding: 12px; font-size: 13px; line-height: 1.55; margin-bottom: 20px; }
+    .footer { display: table; width: 100%; border-top: 1px solid #000; padding-top: 14px; font-size: 11px; }
+    .fl { display: table-cell; width: 60%; vertical-align: bottom; }
+    .fr { display: table-cell; width: 40%; text-align: right; vertical-align: bottom; }
+    .sig { display: inline-block; border-top: 1px solid #000; padding-top: 4px; min-width: 170px; text-align: center; font-weight: 700; }
+    @media print { body { background: #fff; padding: 0; } .actions { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="actions"><button class="btn" onclick="window.print()">Print / Save as PDF</button></div>
+  <div class="sheet">
+    <div class="header">
+      <h1>Health Care Clinic</h1>
+      <p>"A Complete Health Care" &bull; "Your Health is our priority"</p>
+      <p>Morning: 9 AM – 2 PM | Evening: 3 PM – 8 PM | Sun: 10 AM – 2 PM &nbsp;|&nbsp; Ph: 8269828203, 8871531901</p>
+    </div>
+    <div class="title-bar">Online Medical / Diagnostic Report</div>
+    <table>
+      <tr>
+        <th style="width:22%">Report ID</th><td style="width:28%"><strong>${esc(r.id)}</strong></td>
+        <th style="width:22%">Date</th><td style="width:28%">${esc(formatDateReadable(r.date))}</td>
+      </tr>
+      <tr>
+        <th>Patient Name</th><td><strong>${esc(r.patientName)}</strong></td>
+        <th>Mobile</th><td>${esc(r.patientPhone)}</td>
+      </tr>
+      <tr>
+        <th>Report Title</th><td><strong>${esc(r.title)}</strong></td>
+        <th>Category</th><td>${esc(r.category)}</td>
+      </tr>
+      <tr>
+        <th>Reviewing Doctor</th><td><strong>${esc(r.doctorName)}</strong></td>
+        <th>Status</th><td><strong>${esc(r.status)}</strong></td>
+      </tr>
+    </table>
+    <table>
+      <thead><tr><th>Parameter</th><th>Result</th><th>Reference Range</th><th>Flag</th></tr></thead>
+      <tbody>${metricRows}</tbody>
+    </table>
+    <div class="summary">
+      <strong>Doctor's Clinical Summary:</strong><br/>${esc(r.summary)}
+    </div>
+    <div class="footer">
+      <div class="fl">Note: कृपया बीमारी से जुड़े जाँच व पुराने इलाज का पर्चा / दवा साथ में अवश्य लाएँ।</div>
+      <div class="fr"><span class="sig">${esc(r.doctorName)}</span></div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${r.id}_${r.title.replace(/\W+/g, '_')}.txt`;
+    a.download = `Medical_Report_${r.id}_${r.title.replace(/\W+/g, '_')}.html`;
     a.click();
     URL.revokeObjectURL(url);
   };
