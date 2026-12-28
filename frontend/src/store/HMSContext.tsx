@@ -460,20 +460,15 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const register = useCallback(
     async (data: Omit<UserProfile, 'id' | 'createdAt' | 'lastLoginAt' | 'avatarColor'>) => {
       const cleanedEmail = data.email.trim().toLowerCase();
-      if (cleanedEmail && state.users.some((u) => (u.email || '').toLowerCase() === cleanedEmail)) {
-        return {
-          ok: false,
-          error: 'An account with this email already exists. Please Sign In or use Forgot Password.',
-        };
-      }
       const safeRole: UserRole =
         data.role === 'doctor' || data.role === 'staff' ? data.role : 'patient';
       const newUser: UserProfile = {
         ...data,
+        name: data.name.trim(),
         role: safeRole,
         email: cleanedEmail,
         phone: normalizePhoneE164(data.phone) || data.phone,
-        id: generateId('usr'),
+        id: `usr-${Date.now().toString(36)}-${Math.floor(100 + Math.random() * 900)}`,
         uniqueCode: `HCC-${
           safeRole === 'doctor' ? 'DOC' : safeRole === 'staff' ? 'STF' : 'PT'
         }-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -481,13 +476,38 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createdAt: todayIso(),
         lastLoginAt: new Date().toISOString(),
       };
-      // Update UI state & enter dashboard immediately, saving to database in parallel
-      const safeLocalUser: UserProfile = { ...newUser, password: '' };
-      setState((prev) => ({ ...prev, users: [safeLocalUser, ...prev.users] }));
+
+      // Always verify & persist to MongoDB first — never fake a successful signup!
+      const apiRes = await hmsApi.registerUser(newUser);
+      if (!apiRes.networkError) {
+        if (!apiRes.ok || !apiRes.user) {
+          return {
+            ok: false,
+            error: apiRes.error || 'Could not create account in database. Please try again.',
+          };
+        }
+        const savedUser: UserProfile = { ...(apiRes.user as UserProfile), password: '' };
+        setState((prev) => ({
+          ...prev,
+          users: [savedUser, ...prev.users.filter((u) => u.id !== savedUser.id)],
+        }));
+        localStorage.setItem(SESSION_KEY, savedUser.id);
+        sessionStorage.removeItem(SESSION_KEY);
+        setCurrentUser(savedUser);
+        return { ok: true };
+      }
+
+      // Offline fallback ONLY if server is completely unreachable
+      if (cleanedEmail && state.users.some((u) => (u.email || '').toLowerCase() === cleanedEmail)) {
+        return {
+          ok: false,
+          error: 'An account with this email already exists. Please Sign In or use Forgot Password.',
+        };
+      }
+      setState((prev) => ({ ...prev, users: [newUser, ...prev.users] }));
       localStorage.setItem(SESSION_KEY, newUser.id);
       sessionStorage.removeItem(SESSION_KEY);
-      setCurrentUser(safeLocalUser);
-      void hmsApi.registerUser(newUser);
+      setCurrentUser({ ...newUser, password: '' });
       return { ok: true };
     },
     [state.users]

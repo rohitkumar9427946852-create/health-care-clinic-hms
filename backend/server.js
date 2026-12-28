@@ -142,6 +142,19 @@ if (MONGODB_URI) {
     mongoError = null;
     console.log('✅ Connected to MongoDB Atlas!');
 
+    // Ensure legacy non-sparse unique email index doesn't block accounts without email
+    try {
+      const idxList = await models.UserModel.collection.indexes();
+      const emailIdx = idxList.find((idx) => idx.name === 'email_1');
+      if (emailIdx && emailIdx.unique && !emailIdx.sparse) {
+        await models.UserModel.collection.dropIndex('email_1');
+        console.log('🔧 Upgraded email_1 index to sparse unique index.');
+      }
+      await models.UserModel.syncIndexes();
+    } catch (idxErr) {
+      console.warn('ℹ️ Index sync skipped:', idxErr?.message);
+    }
+
     const seed = readJsonDb();
     if ((await models.DoctorModel.countDocuments()) === 0 && seed.doctors?.length) {
       await models.DoctorModel.insertMany(seed.doctors);
@@ -618,26 +631,61 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/auth/register') {
       const body = await parseBody(req);
       const email = String(body.email || '').trim().toLowerCase();
+      const plainPassword = String(body.password || '');
+      if (!plainPassword || plainPassword.length < 6) {
+        return sendJson(res, 400, { ok: false, error: 'Password must be at least 6 characters.' });
+      }
       const users = mongoReady ? await models.UserModel.find().lean() : readJsonDb().users || [];
       if (email && users.some((u) => String(u.email || '').toLowerCase() === email)) {
-        return sendJson(res, 409, { ok: false, error: 'An account with this email already exists.' });
+        return sendJson(res, 409, {
+          ok: false,
+          error: 'An account with this email already exists. Please Sign In or use Forgot Password.',
+        });
       }
       const safeRole = ['patient', 'doctor', 'staff'].includes(body.role) ? body.role : 'patient';
+      const prefix = safeRole === 'doctor' ? 'DOC' : safeRole === 'staff' ? 'STF' : 'PT';
+      let uniqueCode = String(body.uniqueCode || '').trim().toUpperCase();
+      if (!uniqueCode || users.some((u) => String(u.uniqueCode || '').toUpperCase() === uniqueCode)) {
+        do {
+          uniqueCode = `HCC-${prefix}-${crypto.randomInt(1000, 9999)}`;
+        } while (users.some((u) => String(u.uniqueCode || '').toUpperCase() === uniqueCode));
+      }
+      let userId = String(body.id || '').trim();
+      if (!userId || users.some((u) => u.id === userId)) {
+        userId = `usr-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+      }
       const newUser = {
         ...body,
+        name: String(body.name || '').trim(),
         role: safeRole,
-        id: body.id || makeId('usr'),
-        uniqueCode:
-          body.uniqueCode ||
-          `HCC-${safeRole === 'doctor' ? 'DOC' : safeRole === 'staff' ? 'STF' : 'PT'}-${Math.floor(1000 + Math.random() * 9000)}`,
-        email,
-        phone: normalizePhone(body.phone) || body.phone,
-        password: hashPassword(body.password || 'password123'),
+        id: userId,
+        uniqueCode,
+        phone: normalizePhone(body.phone) || String(body.phone || '').trim(),
+        password: hashPassword(plainPassword),
         createdAt: new Date().toISOString(),
         lastLoginAt: new Date().toISOString(),
       };
+      if (email) {
+        newUser.email = email;
+      } else {
+        delete newUser.email;
+      }
       if (mongoReady) {
-        await models.UserModel.create(newUser);
+        try {
+          await models.UserModel.create(newUser);
+        } catch (createErr) {
+          if (createErr?.code === 11000) {
+            return sendJson(res, 409, {
+              ok: false,
+              error: 'An account with this email or ID already exists. Please Sign In or use Forgot Password.',
+            });
+          }
+          console.error('Mongo register error:', createErr?.message);
+          return sendJson(res, 500, {
+            ok: false,
+            error: `Database save failed (${createErr?.message || 'unknown error'}).`,
+          });
+        }
       } else {
         const db = readJsonDb();
         db.users.unshift(newUser);

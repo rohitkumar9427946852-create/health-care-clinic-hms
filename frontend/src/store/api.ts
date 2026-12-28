@@ -98,7 +98,25 @@ export const hmsApi = {
       .catch(() => ({ ok: false, error: undefined, networkError: true })),
 
   registerUser: (user: unknown) =>
-    request('/auth/register', { method: 'POST', body: JSON.stringify(user) }),
+    fetch(`${API_URL}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(user),
+    })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          user?: unknown;
+          error?: string;
+        };
+        return {
+          ok: Boolean(res.ok && data.ok),
+          user: data.user,
+          error: data.error || (!res.ok ? `Registration failed (HTTP ${res.status})` : undefined),
+          networkError: false,
+        };
+      })
+      .catch(() => ({ ok: false, user: undefined, error: undefined, networkError: true })),
 
   resetPassword: (identifier: string, newPassword: string, otp?: string) =>
     fetch(`${API_URL}/auth/reset-password`, {
