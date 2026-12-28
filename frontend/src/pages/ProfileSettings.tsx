@@ -129,7 +129,14 @@ export const ProfileSettingsView: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">Personal Profile</h2>
                 <span className="rounded-md bg-brand-50 px-2 py-0.5 font-mono text-[11px] font-bold text-brand-700 ring-1 ring-brand-200 dark:bg-brand-900/40 dark:text-brand-300 dark:ring-brand-800">
-                  ID: {getUserUniqueId(currentUser)}
+                  {currentUser?.role === 'patient'
+                    ? 'Patient ID'
+                    : currentUser?.role === 'doctor'
+                      ? 'Doctor ID'
+                      : currentUser?.role === 'staff'
+                        ? 'Staff ID'
+                        : 'Admin ID'}
+                  : {getUserUniqueId(currentUser)}
                 </span>
               </div>
               <p className="text-xs text-slate-500">

@@ -5,6 +5,8 @@ import {
   Bot,
   CalendarCheck2,
   CalendarPlus,
+  Check,
+  Copy,
   FileText,
   MessageSquareHeart,
   Star,
@@ -15,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { NavSection } from '../types';
-import { formatDateReadable, isRecordForDoctor, isRecordForPatient, resolveDoctorIdForUser, todayIso } from '../utils';
+import { formatDateReadable, getUserUniqueId, isRecordForDoctor, isRecordForPatient, resolveDoctorIdForUser, todayIso } from '../utils';
 import { SectionHeader, StatCard, StatusBadge } from '../shared/UI';
 import { ClinicGallery } from '../shared/ClinicGallery';
 import { PatientTokenPopup } from '../shared/PatientTokenPopup';
@@ -29,6 +31,27 @@ interface DashboardViewProps {
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuickBook }) => {
   const { currentUser, doctors, appointments, leads, reports, feedback, automationLogs, automationRules } = useHMS();
   const [tokenPopupOpen, setTokenPopupOpen] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
+
+  const myUniqueId = getUserUniqueId(currentUser);
+  const myIdLabel =
+    currentUser?.role === 'patient'
+      ? 'Patient ID'
+      : currentUser?.role === 'doctor'
+        ? 'Doctor ID'
+        : currentUser?.role === 'staff'
+          ? 'Staff ID'
+          : 'Admin ID';
+
+  const handleCopyUniqueId = async () => {
+    try {
+      await navigator.clipboard.writeText(myUniqueId);
+      setCopiedId(true);
+      window.setTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const today = todayIso();
   const isPatient = currentUser?.role === 'patient';
@@ -97,6 +120,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
           </>
         }
       />
+
+      {/* Prominent Unique ID Strip right on Dashboard (always visible after register/login) */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-200/80 bg-brand-50/70 px-4 py-3 dark:border-brand-700/70 dark:bg-brand-950/40">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+            Your {myIdLabel}:
+          </span>
+          <code className="rounded-lg bg-white px-2.5 py-1 font-mono text-sm font-extrabold tracking-wider text-brand-700 ring-1 ring-brand-200 dark:bg-slate-900 dark:text-brand-300 dark:ring-brand-700">
+            {myUniqueId}
+          </code>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            • Save this ID for login, appointments &amp; reports
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleCopyUniqueId}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-brand-300 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 dark:border-brand-600 dark:bg-slate-900 dark:text-brand-300 dark:hover:bg-slate-800"
+        >
+          {copiedId ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+          {copiedId ? 'Copied!' : 'Copy ID'}
+        </button>
+      </div>
 
       {/* KPI Grid */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

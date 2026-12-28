@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { NavSection } from '../types';
-import { getGreetingName, getInitials } from '../utils';
+import { getGreetingName, getInitials, getUserUniqueId } from '../utils';
 import { AutoTab } from '../pages/Automation';
 import { Footer } from './Footer';
 import { CLINIC_NAME, CLINIC_TAGLINE, ClinicLogo, getRolePanelMeta } from '../shared/ClinicLogo';
@@ -417,7 +417,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">{currentUser?.name}</p>
               <p className="truncate text-[11px] capitalize text-slate-500 dark:text-slate-400">
-                {currentUser?.role}
+                {currentUser?.role} • <span className="font-mono font-semibold text-brand-700 dark:text-brand-300">{getUserUniqueId(currentUser)}</span>
               </p>
             </div>
           )}
