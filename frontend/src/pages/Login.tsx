@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Activity,
   ArrowLeft,
   ArrowRight,
   Clock,
@@ -22,6 +21,7 @@ import { UserRole } from '../types';
 import { getClinicMapUrl, isValidPhone10, sanitizePhone10 } from '../utils';
 import { Footer } from '../layout/Footer';
 import { ClinicGallery } from '../shared/ClinicGallery';
+import { CLINIC_NAME, CLINIC_TAGLINE, ClinicLogo } from '../shared/ClinicLogo';
 
 export const LoginPage: React.FC = () => {
   const { login, register, accountExists, resetPassword, settings } = useHMS();
@@ -230,16 +230,14 @@ export const LoginPage: React.FC = () => {
     <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-slate-50 via-brand-50/50 to-sky-50/60 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
       {/* Subtle Top Header */}
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-4 sm:px-6 sm:py-5">
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm sm:h-10 sm:w-10">
-            <Activity className="h-4 w-4 sm:h-5 sm:w-5" />
-          </div>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <ClinicLogo size={40} className="shadow-sm" />
           <div className="min-w-0">
             <p className="truncate text-sm font-extrabold leading-tight text-slate-900 dark:text-white sm:text-base">
-              {settings.clinicName}
+              {CLINIC_NAME}
             </p>
             <p className="hidden truncate text-[11px] text-slate-500 sm:block dark:text-slate-400">
-              A Complete Health Care
+              {CLINIC_TAGLINE}
             </p>
           </div>
         </div>
@@ -333,15 +331,13 @@ export const LoginPage: React.FC = () => {
             </button>
 
             <div className="flex items-center gap-2.5 pr-8">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
-                <Activity className="h-5 w-5" />
-              </div>
+              <ClinicLogo size={40} className="shadow-sm" />
               <div>
                 <h2 className="text-lg font-bold leading-tight text-slate-900 dark:text-white">
                   {mode === 'login' ? 'Sign In' : mode === 'signup' ? 'Create Account' : 'Reset Password'}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {settings.clinicName}
+                  {CLINIC_NAME}
                 </p>
               </div>
             </div>

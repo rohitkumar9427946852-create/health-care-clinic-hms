@@ -1,8 +1,9 @@
 import React from 'react';
-import { Activity, Clock, Facebook, Instagram, Mail, MapPin, MessageCircle, Phone, Youtube } from 'lucide-react';
+import { Clock, Facebook, Instagram, Mail, MapPin, MessageCircle, Phone, Youtube } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
 import { NavSection } from '../types';
 import { getClinicMapUrl } from '../utils';
+import { CLINIC_NAME, CLINIC_TAGLINE, ClinicLogo } from '../shared/ClinicLogo';
 
 interface FooterProps {
   onNavigate?: (section: NavSection) => void;
@@ -68,15 +69,13 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, minimal = false }) =
           {/* Column 1: Brand & Note */}
           <div className="space-y-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
-                <Activity className="h-5 w-5" />
-              </div>
+              <ClinicLogo size={40} className="shadow-sm" />
               <div>
                 <p className="text-base font-extrabold leading-tight text-slate-900 dark:text-white">
-                  {settings.clinicName}
+                  {CLINIC_NAME}
                 </p>
                 <p className="text-[11px] font-medium text-brand-700 dark:text-brand-400">
-                  &ldquo;A Complete Health Care&rdquo;
+                  &ldquo;{CLINIC_TAGLINE}&rdquo;
                 </p>
               </div>
             </div>

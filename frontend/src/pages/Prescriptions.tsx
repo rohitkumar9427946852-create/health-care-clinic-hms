@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Activity,
   Bell,
   Download,
   Eye,
@@ -12,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
+import { CLINIC_NAME, ClinicLogo } from '../shared/ClinicLogo';
 import { Prescription, PrescriptionMedicine } from '../types';
 import { COMMON_SYMPTOMS_AND_DISEASES } from '../data/labCatalog';
 import {
@@ -373,11 +373,9 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:14px}th
             <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
               <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white">
-                    <Activity className="h-5 w-5" />
-                  </div>
+                  <ClinicLogo size={40} className="shadow-sm" />
                   <div>
-                    <p className="font-extrabold text-slate-900 dark:text-white">{settings.clinicName}</p>
+                    <p className="font-extrabold text-slate-900 dark:text-white">{CLINIC_NAME}</p>
                     <p className="text-xs text-brand-700 dark:text-brand-400">{activeRx.doctorName}</p>
                   </div>
                 </div>

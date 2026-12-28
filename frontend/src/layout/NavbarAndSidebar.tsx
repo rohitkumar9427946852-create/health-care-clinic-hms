@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Activity,
   Bot,
   CalendarCheck2,
   ChevronDown,
@@ -27,6 +26,7 @@ import { NavSection } from '../types';
 import { getGreetingName, getInitials } from '../utils';
 import { AutoTab } from '../pages/Automation';
 import { Footer } from './Footer';
+import { CLINIC_NAME, CLINIC_TAGLINE, ClinicLogo, getRolePanelMeta } from '../shared/ClinicLogo';
 
 interface AppShellProps {
   activeSection: NavSection;
@@ -135,6 +135,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           : { label: 'Intake, Staff & OT', shortLabel: 'Intake & Staff', mobileLabel: 'Intake' };
 
   const role = currentUser?.role || 'patient';
+  const panelMeta = getRolePanelMeta(role);
 
   const getRoleLabel = (id: NavSection, fallback: { label: string; shortLabel: string }) => {
     if (id === 'workspace') {
@@ -308,17 +309,18 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Brand Header */}
       <div className="flex h-16 items-center justify-between border-b border-slate-200/80 px-4 dark:border-slate-800">
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white">
-            <Activity className="h-[18px] w-[18px]" />
-          </div>
+          <ClinicLogo size={36} className="shadow-sm" />
           {(!collapsed || isMobile) && (
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold leading-tight tracking-tight text-slate-900 dark:text-white">
-                {settings.clinicName}
+              <p className="truncate text-sm font-extrabold leading-tight tracking-tight text-slate-900 dark:text-white">
+                {CLINIC_NAME}
               </p>
-              <p className="truncate text-[10px] font-medium text-slate-400">
-                A Complete Health Care
-              </p>
+              <span
+                className={`mt-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold leading-none ${panelMeta.pillClass}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${panelMeta.dotClass}`} />
+                {panelMeta.label}
+              </span>
             </div>
           )}
         </div>
@@ -460,30 +462,25 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <Menu className="h-5 w-5" />
               </button>
               <div className="flex min-w-0 items-center gap-2.5 text-sm">
-                {activeSection === 'dashboard' ? (
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white lg:hidden">
-                      <Activity className="h-4 w-4" />
+                <ClinicLogo size={36} className="shadow-sm lg:hidden" />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate text-base font-extrabold leading-tight tracking-tight text-slate-900 sm:text-lg dark:text-white">
+                      {CLINIC_NAME}
+                    </p>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${panelMeta.pillClass}`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${panelMeta.dotClass}`} />
+                      {panelMeta.label}
                     </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-base font-extrabold leading-tight tracking-tight text-slate-900 sm:text-lg dark:text-white">
-                        {settings.clinicName}
-                      </p>
-                      <p className="truncate text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400">
-                        {settings.workingHours}
-                      </p>
-                    </div>
                   </div>
-                ) : (
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold leading-tight text-slate-900 dark:text-white">
-                      {currentItem?.label}
-                    </p>
-                    <p className="hidden truncate text-[11px] leading-tight text-slate-500 sm:block dark:text-slate-400">
-                      {settings.clinicName} • {settings.workingHours}
-                    </p>
-                  </div>
-                )}
+                  <p className="truncate text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400">
+                    {activeSection === 'dashboard'
+                      ? `${CLINIC_TAGLINE} • ${settings.workingHours}`
+                      : `${currentItem?.label} • ${settings.workingHours}`}
+                  </p>
+                </div>
               </div>
             </div>
 

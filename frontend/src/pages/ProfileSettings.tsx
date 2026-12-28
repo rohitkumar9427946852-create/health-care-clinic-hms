@@ -27,7 +27,7 @@ export const ProfileSettingsView: React.FC = () => {
   const [licenseNumber, setLicenseNumber] = useState(currentUser?.licenseNumber || '');
 
   // Clinic & Integration settings (Admin/Staff)
-  const [clinicName, setClinicName] = useState(settings.clinicName);
+  const clinicName = 'Health Care Clinic';
   const [clinicPhone, setClinicPhone] = useState(settings.phone);
   const [clinicAddress, setClinicAddress] = useState(settings.address);
   const [workingHours, setWorkingHours] = useState(settings.workingHours);
@@ -264,8 +264,13 @@ export const ProfileSettingsView: React.FC = () => {
               </div>
               <div className="grid gap-3.5 sm:grid-cols-2">
                 <div>
-                  <label className="label">Hospital / Clinic Name</label>
-                  <input className="input" value={clinicName} onChange={(e) => setClinicName(e.target.value)} />
+                  <label className="label">Hospital / Clinic Name (Fixed)</label>
+                  <input
+                    className="input cursor-not-allowed opacity-80"
+                    value="Health Care Clinic"
+                    readOnly
+                    title="Hospital name is locked across all panels"
+                  />
                 </div>
                 <div>
                   <label className="label">WhatsApp / Front Desk Phone</label>

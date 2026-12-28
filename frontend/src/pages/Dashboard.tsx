@@ -19,6 +19,7 @@ import { formatDateReadable, isRecordForDoctor, isRecordForPatient, resolveDocto
 import { SectionHeader, StatCard, StatusBadge } from '../shared/UI';
 import { ClinicGallery } from '../shared/ClinicGallery';
 import { PatientTokenPopup } from '../shared/PatientTokenPopup';
+import { CLINIC_NAME, getRolePanelMeta } from '../shared/ClinicLogo';
 
 interface DashboardViewProps {
   onNavigate: (section: NavSection) => void;
@@ -32,6 +33,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
   const today = todayIso();
   const isPatient = currentUser?.role === 'patient';
   const isDoctor = currentUser?.role === 'doctor';
+  const panelMeta = getRolePanelMeta(currentUser?.role);
   const myDoctorId = isDoctor ? resolveDoctorIdForUser(currentUser, doctors) : undefined;
 
   const visibleAppointments = isPatient
@@ -61,7 +63,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
   return (
     <div>
       <SectionHeader
-        badge={`${currentUser?.role.toUpperCase()} OVERVIEW`}
+        badge={`${panelMeta.label.toUpperCase()} • ${CLINIC_NAME.toUpperCase()}`}
         title={`Welcome, ${currentUser?.name || 'User'}`}
         description={
           isPatient

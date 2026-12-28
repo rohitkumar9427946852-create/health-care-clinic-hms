@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Activity,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -15,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
+import { CLINIC_NAME, CLINIC_TAGLINE, ClinicLogo } from '../shared/ClinicLogo';
 import { MedicalReport, ReportMetric, ReportStatus } from '../types';
 import {
   COMMON_SYMPTOMS_AND_DISEASES,
@@ -686,15 +686,13 @@ export const ReportsView: React.FC = () => {
             <div className="overflow-hidden rounded-xl border-2 border-brand-600/70 bg-white text-slate-900 dark:border-brand-700 dark:bg-slate-950 dark:text-slate-100">
               <div className="flex flex-col gap-3 border-b-2 border-brand-600 bg-brand-50/70 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-brand-700 dark:bg-brand-950/30">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white">
-                    <Activity className="h-6 w-6" />
-                  </div>
+                  <ClinicLogo size={48} className="shadow-sm" />
                   <div>
                     <h3 className="text-lg font-extrabold uppercase tracking-wide text-brand-700 dark:text-brand-300">
-                      {settings.clinicName}
+                      {CLINIC_NAME}
                     </h3>
                     <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                      &ldquo;A Complete Health Care&rdquo; • Diagnostic &amp; Pathology Lab
+                      &ldquo;{CLINIC_TAGLINE}&rdquo; • Diagnostic &amp; Pathology Lab
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">{settings.address}</p>
                   </div>

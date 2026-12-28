@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Clock, Maximize2, Minimize2 } from 'lucide-react';
+import { Clock, Maximize2, Minimize2 } from 'lucide-react';
 import { useHMS } from '../store/HMSContext';
+import { CLINIC_NAME, ClinicLogo } from '../shared/ClinicLogo';
 import { todayIso } from '../utils';
 import { SectionHeader, StatusBadge } from '../shared/UI';
 
@@ -43,11 +44,9 @@ export const TokenDisplayView: React.FC = () => {
       {/* Live Digital Clinic Clock Bar */}
       <div className="flex flex-col items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-slate-900 via-brand-900 to-slate-900 px-6 py-4 text-white shadow-lg sm:flex-row">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-500 text-white">
-            <Activity className="h-6 w-6" />
-          </div>
+          <ClinicLogo size={44} className="shadow-sm" />
           <div>
-            <h2 className="text-xl font-extrabold tracking-tight">{settings.clinicName}</h2>
+            <h2 className="text-xl font-extrabold tracking-tight">{CLINIC_NAME}</h2>
             <p className="text-xs text-brand-200">{settings.workingHours}</p>
           </div>
         </div>

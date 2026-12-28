@@ -287,7 +287,13 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               }))
             )
           : prev.users,
-      settings: data.settings ? { ...prev.settings, ...(data.settings as Partial<ClinicSettings>) } : prev.settings,
+      settings: data.settings
+        ? {
+            ...prev.settings,
+            ...(data.settings as Partial<ClinicSettings>),
+            clinicName: 'Health Care Clinic',
+          }
+        : { ...prev.settings, clinicName: 'Health Care Clinic' },
       attendance:
         Array.isArray(data.attendance) && data.attendance.length
           ? dedupeById(data.attendance as AttendanceRecord[])
@@ -1045,8 +1051,9 @@ export const HMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateSettings = useCallback(
     (updates: Partial<ClinicSettings>) => {
-      setState((prev) => ({ ...prev, settings: { ...prev.settings, ...updates } }));
-      void hmsApi.updateSettings(updates);
+      const lockedUpdates = { ...updates, clinicName: 'Health Care Clinic' };
+      setState((prev) => ({ ...prev, settings: { ...prev.settings, ...lockedUpdates } }));
+      void hmsApi.updateSettings(lockedUpdates);
       notify('Clinic settings updated', 'Changes saved to workspace.', 'success');
     },
     [notify]

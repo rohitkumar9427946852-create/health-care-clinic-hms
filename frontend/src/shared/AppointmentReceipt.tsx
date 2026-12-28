@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Activity,
   Calendar,
   CheckCircle2,
   Download,
@@ -10,6 +9,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { Appointment, ClinicSettings, Doctor } from '../types';
+import { CLINIC_NAME, CLINIC_TAGLINE, ClinicLogo } from './ClinicLogo';
 import {
   buildGoogleCalendarUrl,
   downloadAppointmentReceipt,
@@ -95,15 +95,13 @@ export const AppointmentReceiptModal: React.FC<AppointmentReceiptProps> = ({
           {/* Clinic Brand Header */}
           <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
-                <Activity className="h-5 w-5" />
-              </div>
+              <ClinicLogo size={40} className="shadow-sm" />
               <div>
                 <h3 className="text-base font-extrabold leading-tight text-slate-900 dark:text-white">
-                  {settings.clinicName}
+                  {CLINIC_NAME}
                 </h3>
                 <p className="text-[11px] font-medium text-brand-700 dark:text-brand-400">
-                  &quot;A Complete Health Care&quot;
+                  &quot;{CLINIC_TAGLINE}&quot;
                 </p>
               </div>
             </div>
