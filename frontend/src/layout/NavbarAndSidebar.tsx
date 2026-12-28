@@ -7,6 +7,7 @@ import {
   ChevronRight,
   ClipboardList,
   FileText,
+  History,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -82,6 +83,7 @@ const NAV_GROUPS: NavGroup[] = [
         roles: ['admin', 'staff'],
       },
       { id: 'reports', label: 'Lab Reports', shortLabel: 'Lab Reports', icon: <FileText className="h-[18px] w-[18px]" /> },
+      { id: 'history', label: 'Patient History', shortLabel: 'History', icon: <History className="h-[18px] w-[18px]" /> },
       {
         id: 'billing',
         label: 'Billing & Expenses',
@@ -152,6 +154,10 @@ export const AppShell: React.FC<AppShellProps> = ({
     if (id === 'reports') {
       if (role === 'patient') return { label: 'My Lab Reports', shortLabel: 'My Reports' };
       return { label: 'Lab Reports', shortLabel: 'Lab Reports' };
+    }
+    if (id === 'history') {
+      if (role === 'patient') return { label: 'My Health History', shortLabel: 'My History' };
+      return { label: 'Patient History', shortLabel: 'History' };
     }
     if (id === 'prescriptions') {
       if (role === 'patient') return { label: 'My Prescriptions', shortLabel: 'My Rx' };
@@ -283,6 +289,19 @@ export const AppShell: React.FC<AppShellProps> = ({
           { label: 'All Online Reports', sub: 'Lab results & Rx', onClick: () => onSelect('reports') },
           { label: 'Report Alert Template', sub: 'WhatsApp notification', onClick: () => onOpenAutomationTab('templates') },
         ];
+      case 'history':
+        return [
+          {
+            label: role === 'patient' ? 'My Full Timeline' : 'Patient Timeline',
+            sub: 'Visits, Rx, labs & bills',
+            onClick: () => onSelect('history'),
+          },
+          {
+            label: 'Print / Share Summary',
+            sub: 'Show to any doctor',
+            onClick: () => onSelect('history'),
+          },
+        ];
       case 'feedback':
         return [
           { label: 'Reviews & Ratings', sub: 'Patient feedback feed', onClick: () => onSelect('feedback') },
@@ -299,7 +318,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         return [
           { label: 'Profile & Settings', sub: 'Saved details & config', onClick: () => onSelect('profile') },
           { label: darkMode ? 'Light Mode' : 'Dark Mode', sub: 'Switch appearance', onClick: toggleDarkMode },
-          { label: 'Sign Out', sub: 'Return to login', onClick: logout },
+          { label: 'Sign Out', sub: 'Return to login', onClick: () => { setHoveredNav(null); logout(); } },
         ];
     }
   };

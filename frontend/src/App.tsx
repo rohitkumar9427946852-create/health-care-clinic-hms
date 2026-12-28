@@ -16,6 +16,9 @@ const TokenDisplayView = lazy(() => import('./pages/TokenDisplay').then((m) => (
 const BillingView = lazy(() => import('./pages/Billing').then((m) => ({ default: m.BillingView })));
 const CRMView = lazy(() => import('./pages/LeadsCRM').then((m) => ({ default: m.CRMView })));
 const ReportsView = lazy(() => import('./pages/Reports').then((m) => ({ default: m.ReportsView })));
+const PatientHistoryView = lazy(() =>
+  import('./pages/PatientHistory').then((m) => ({ default: m.PatientHistoryView }))
+);
 const FeedbackView = lazy(() => import('./pages/Feedback').then((m) => ({ default: m.FeedbackView })));
 const AutomationView = lazy(() => import('./pages/Automation').then((m) => ({ default: m.AutomationView })));
 const ProfileSettingsView = lazy(() => import('./pages/ProfileSettings').then((m) => ({ default: m.ProfileSettingsView })));
@@ -30,6 +33,7 @@ const VALID_SECTIONS: NavSection[] = [
   'billing',
   'crm',
   'reports',
+  'history',
   'feedback',
   'automation',
   'profile',
@@ -157,6 +161,7 @@ const PortalRouter: React.FC = () => {
             <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
           ))}
         {activeSection === 'reports' && <ReportsView />}
+        {activeSection === 'history' && <PatientHistoryView />}
         {activeSection === 'feedback' && <FeedbackView />}
         {activeSection === 'automation' &&
           (isStaffOrAdmin ? (

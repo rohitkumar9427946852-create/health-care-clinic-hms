@@ -10,6 +10,7 @@ export type NavSection =
   | 'billing'
   | 'crm'
   | 'reports'
+  | 'history'
   | 'feedback'
   | 'automation'
   | 'profile';
