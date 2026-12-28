@@ -314,15 +314,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
               </button>
               <button
                 type="button"
-                onClick={() => onNavigate('prescriptions')}
+                onClick={() => onNavigate(isPatient ? 'history' : 'prescriptions')}
                 className="flex w-full items-center justify-between rounded-xl border border-slate-200 p-3 text-left text-xs transition hover:border-brand-400 dark:border-slate-800"
               >
                 <div>
                   <p className="font-bold text-slate-900 dark:text-white">
-                    {isPatient ? 'My Prescriptions (Rx)' : 'Write Digital Prescription'}
+                    {isPatient ? 'My Health History' : 'Write Digital Prescription'}
                   </p>
                   <p className="text-slate-500 dark:text-slate-400">
-                    {isPatient ? 'Medicines & follow-up dates' : 'Rx slips & 7-day follow-ups'}
+                    {isPatient ? 'All visits, labs & shareable summary' : 'Rx slips & 7-day follow-ups'}
                   </p>
                 </div>
                 <ArrowRight className="h-4 w-4 text-brand-600" />

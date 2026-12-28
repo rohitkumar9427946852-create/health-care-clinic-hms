@@ -137,10 +137,10 @@ const PortalRouter: React.FC = () => {
           />
         )}
         {activeSection === 'prescriptions' &&
-          (currentUser.role === 'admin' ? (
-            <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
-          ) : (
+          (currentUser.role === 'doctor' || currentUser.role === 'staff' ? (
             <PrescriptionsView />
+          ) : (
+            <DashboardView onNavigate={handleSelectSection} onQuickBook={handleBookDoctor} />
           ))}
         {activeSection === 'tokens' &&
           (currentUser.role === 'patient' ? (

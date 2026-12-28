@@ -73,7 +73,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'Prescriptions (Rx)',
         shortLabel: 'Rx',
         icon: <Pill className="h-[18px] w-[18px]" />,
-        roles: ['doctor', 'staff', 'patient'],
+        roles: ['doctor', 'staff'],
       },
       {
         id: 'crm',
