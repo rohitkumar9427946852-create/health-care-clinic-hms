@@ -29,6 +29,7 @@ export const LoginPage: React.FC = () => {
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
   const [loginMethod, setLoginMethod] = useState<'mobile' | 'email'>('email');
   const [submitting, setSubmitting] = useState(false);
+  const [showLoginPhone, setShowLoginPhone] = useState(false);
   const [showPwd, setShowPwd] = useState(false);
   const [showRegPwd, setShowRegPwd] = useState(false);
   const [showNewPwd, setShowNewPwd] = useState(false);
@@ -172,7 +173,7 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     if (submitting) return;
     setError('');
-    const identifier = loginMethod === 'mobile' ? phoneLogin : email;
+    const identifier = (loginMethod === 'mobile' ? phoneLogin : email).trim();
     if (loginMethod === 'mobile' && !isValidPhone10(identifier)) {
       setError('Please enter an exact 10-digit mobile number.');
       return;
@@ -562,11 +563,18 @@ export const LoginPage: React.FC = () => {
                       </span>
                       <input
                         id="login-phone"
-                        type={showPwd ? 'tel' : 'password'}
+                        name="login-phone"
+                        type="tel"
                         inputMode="numeric"
+                        autoComplete="tel"
                         minLength={10}
                         maxLength={10}
                         pattern="[0-9]{10}"
+                        style={
+                          showLoginPhone
+                            ? undefined
+                            : ({ WebkitTextSecurity: 'disc' } as React.CSSProperties)
+                        }
                         className="input pl-12 pr-20 tracking-wider"
                         placeholder="10-digit mobile"
                         value={phoneLogin}
@@ -578,12 +586,12 @@ export const LoginPage: React.FC = () => {
                       </span>
                       <button
                         type="button"
-                        onClick={() => setShowPwd((v) => !v)}
+                        onClick={() => setShowLoginPhone((v) => !v)}
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                        aria-label={showPwd ? 'Hide sensitive details' : 'Show sensitive details'}
-                        title={showPwd ? 'Hide mobile & password' : 'Show mobile & password'}
+                        aria-label={showLoginPhone ? 'Hide mobile number' : 'Show mobile number'}
+                        title={showLoginPhone ? 'Hide mobile number' : 'Show mobile number'}
                       >
-                        {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        {showLoginPhone ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
                   </div>
@@ -594,7 +602,9 @@ export const LoginPage: React.FC = () => {
                     </label>
                     <input
                       id="login-email"
+                      name="login-identifier"
                       type="text"
+                      autoComplete="username"
                       className="input"
                       placeholder="Enter Unique ID (e.g., HCC-PT-1234) or Email"
                       value={email}
@@ -620,7 +630,9 @@ export const LoginPage: React.FC = () => {
                   <div className="relative">
                     <input
                       id="login-password"
+                      name="login-password"
                       type={showPwd ? 'text' : 'password'}
+                      autoComplete="current-password"
                       className="input pr-10"
                       placeholder="Enter your password"
                       value={password}
