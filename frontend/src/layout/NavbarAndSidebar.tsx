@@ -307,10 +307,14 @@ export const AppShell: React.FC<AppShellProps> = ({
   const renderSidebarContent = (isMobile = false) => (
     <div className="flex h-full flex-col">
       {/* Brand Header */}
-      <div className="flex h-16 items-center justify-between border-b border-slate-200/80 px-4 dark:border-slate-800">
-        <div className="flex items-center gap-2.5 overflow-hidden">
-          <ClinicLogo size={36} className="shadow-sm" />
-          {(!collapsed || isMobile) && (
+      <div
+        className={`flex h-16 items-center border-b border-slate-200/80 dark:border-slate-800 ${
+          collapsed && !isMobile ? 'justify-center px-2' : 'justify-between px-4'
+        }`}
+      >
+        {(!collapsed || isMobile) && (
+          <div className="flex min-w-0 items-center gap-2.5 overflow-hidden">
+            <ClinicLogo size={36} className="shadow-sm" />
             <div className="min-w-0">
               <p className="truncate text-sm font-extrabold leading-tight tracking-tight text-slate-900 dark:text-white">
                 {CLINIC_NAME}
@@ -322,8 +326,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                 {panelMeta.label}
               </span>
             </div>
-          )}
-        </div>
+          </div>
+        )}
         {isMobile ? (
           <button
             type="button"
@@ -337,10 +341,11 @@ export const AppShell: React.FC<AppShellProps> = ({
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
-            className="hidden rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 lg:flex dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 lg:flex dark:hover:bg-slate-800 dark:hover:text-slate-200"
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            {collapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
         )}
       </div>
@@ -366,7 +371,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                       setMobileOpen(false);
                     }}
                     title={collapsed && !isMobile ? item.label : undefined}
-                    className={`relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium transition-colors ${
+                    className={`relative flex w-full items-center rounded-lg py-2.5 text-left text-[13px] font-medium transition-colors ${
+                      collapsed && !isMobile ? 'justify-center px-0' : 'gap-3 px-3'
+                    } ${
                       active
                         ? 'bg-brand-50 font-semibold text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
                         : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
@@ -395,7 +402,9 @@ export const AppShell: React.FC<AppShellProps> = ({
             onSelect('profile');
             setMobileOpen(false);
           }}
-          className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition hover:bg-slate-100/80 dark:hover:bg-slate-800/70"
+          className={`flex w-full items-center rounded-lg p-2 text-left transition hover:bg-slate-100/80 dark:hover:bg-slate-800/70 ${
+            collapsed && !isMobile ? 'justify-center' : 'gap-2.5'
+          }`}
         >
           <div
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${
@@ -462,7 +471,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <Menu className="h-5 w-5" />
               </button>
               <div className="flex min-w-0 items-center gap-2.5 text-sm">
-                <ClinicLogo size={36} className="shadow-sm lg:hidden" />
+                <ClinicLogo size={36} className={`shadow-sm ${collapsed ? '' : 'lg:hidden'}`} />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate text-base font-extrabold leading-tight tracking-tight text-slate-900 sm:text-lg dark:text-white">
